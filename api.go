@@ -1,10 +1,10 @@
-// 文件说明：api.go 封装客户端与 Upmore 后端之间的全部 HTTP 接口调用。
+// 文件说明：api.go 封装客户端与 Upmore 服务端之间的全部 HTTP 接口调用。
 //
 // 接口调用约定：
-// 1. Upmore 后端接口使用 application/x-www-form-urlencoded 表单格式提交；
+// 1. Upmore 服务端接口使用 application/x-www-form-urlencoded 表单格式提交；
 // 2. 登录后的接口都通过表单字段 access_token 传入统一登录令牌；
-// 3. 后端统一返回 JSON 外层结构：functionSuccess、resultSuccess、msg、resultData；
-// 4. 本文件负责把外层结构解析成 Go 结构体，并把后端错误信息原样返回给界面提示。
+// 3. 服务端统一返回 JSON 外层结构：functionSuccess、resultSuccess、msg、resultData；
+// 4. 本文件负责把外层结构解析成 Go 结构体，并把服务端错误信息原样返回给界面提示。
 package main
 
 import (
@@ -20,24 +20,24 @@ import (
 )
 
 const (
-	// defaultAPIBase 生产环境 Upmore 后端 API 基础地址。
+	// defaultAPIBase 生产环境 Upmore 服务端 API 基础地址。
 	// 本地联调时可通过环境变量 UPMORE_TUNNEL_API_BASE 覆盖为 http://127.0.0.1:4000。
 	defaultAPIBase = "https://upmore.cn/api"
 )
 
-// httpClient 全局 HTTP 客户端，统一 20 秒超时，避免后端无响应时界面一直卡在加载中。
+// httpClient 全局 HTTP 客户端，统一 20 秒超时，避免服务端无响应时界面一直卡在加载中。
 var httpClient = &http.Client{Timeout: 20 * time.Second}
 
-// apiEnvelope 对应 Upmore 后端统一响应外层结构。
+// apiEnvelope 对应 Upmore 服务端统一响应外层结构。
 // ResultData 使用 json.RawMessage 延迟解析，因为不同接口的 data 结构不同。
 type apiEnvelope struct {
 	FunctionSuccess bool            `json:"functionSuccess"` // 函数是否执行成功
 	ResultSuccess   bool            `json:"resultSuccess"`   // 业务结果是否成功
-	Msg             string          `json:"msg"`             // 后端返回的提示语或错误原因
+	Msg             string          `json:"msg"`             // 服务端返回的提示语或错误原因
 	ResultData      json.RawMessage `json:"resultData"`      // 业务数据（原始 JSON，稍后按接口类型解析）
 }
 
-// apiBaseURL 返回当前使用的后端 API 基础地址。
+// apiBaseURL 返回当前使用的服务端 API 基础地址。
 // 优先级：环境变量 UPMORE_TUNNEL_API_BASE > 默认生产地址 https://upmore.cn/api。
 func apiBaseURL() string {
 	if custom := strings.TrimSpace(os.Getenv("UPMORE_TUNNEL_API_BASE")); custom != "" {
@@ -46,7 +46,7 @@ func apiBaseURL() string {
 	return defaultAPIBase
 }
 
-// formPost 向 Upmore 后端发送表单 POST 请求并解析统一响应。
+// formPost 向 Upmore 服务端发送表单 POST 请求并解析统一响应。
 //
 // 参数说明：
 // - path：接口路径，以 / 开头，例如 /UnifiedUser/doLogin；
@@ -92,7 +92,7 @@ func formPost(path string, values url.Values, accessToken string) (*apiEnvelope,
 		return nil, errors.New("接口返回格式错误")
 	}
 
-	// 6. 业务失败时优先使用后端返回的 msg 作为界面提示
+	// 6. 业务失败时优先使用服务端返回的 msg 作为界面提示
 	if !envelope.FunctionSuccess || !envelope.ResultSuccess {
 		msg := strings.TrimSpace(envelope.Msg)
 		if msg == "" {
@@ -128,7 +128,7 @@ func decodeResultData(envelope *apiEnvelope, target interface{}) error {
 // - 登录成功时返回 LoginData，其中 AccessToken 用于后续接口鉴权。
 func apiLogin(account string, password string) (LoginData, error) {
 	// 1. 组装登录参数
-	// way=0 表示账号密码登录；login_role=-1 表示不限制登录角色，由后端自动识别系统管理员或客户。
+	// way=0 表示账号密码登录；login_role=-1 表示不限制登录角色，由服务端自动识别登录身份。
 	values := url.Values{}
 	values.Set("way", "0")
 	values.Set("account", account)
@@ -156,13 +156,13 @@ func apiLogin(account string, password string) (LoginData, error) {
 //
 // 说明：
 // - to=1 表示验证码用途为登录；account_type=1 表示邮箱验证码；
-// - 后端仅支持已注册客户邮箱，未注册邮箱会直接返回业务错误提示。
+// - 服务端仅支持已注册邮箱，未注册邮箱会直接返回业务错误提示。
 //
 // 参数说明：
 // - email：接收验证码的注册邮箱。
 //
 // 返回：
-// - 成功时返回后端提示语，失败时返回后端错误信息。
+// - 成功时返回服务端提示语，失败时返回服务端错误信息。
 func apiSendLoginCode(email string) (string, error) {
 	// 1. 组装发送验证码参数
 	values := url.Values{}
@@ -177,7 +177,7 @@ func apiSendLoginCode(email string) (string, error) {
 		return "", err
 	}
 
-	// 3. 返回后端提示语（为空时由调用方使用默认提示）
+	// 3. 返回服务端提示语（为空时由调用方使用默认提示）
 	return strings.TrimSpace(envelope.Msg), nil
 }
 
@@ -191,7 +191,7 @@ func apiSendLoginCode(email string) (string, error) {
 // - 登录成功时返回 LoginData，其中 AccessToken 用于后续接口鉴权。
 func apiLoginByCode(email string, code string) (LoginData, error) {
 	// 1. 组装验证码登录参数
-	// way=1 表示验证码登录，code 放在 password 字段提交（与网页端一致）。
+	// way=1 表示验证码登录，code 放在 password 字段提交。
 	values := url.Values{}
 	values.Set("way", "1")
 	values.Set("account", email)
@@ -214,9 +214,9 @@ func apiLoginByCode(email string, code string) (LoginData, error) {
 	return data, nil
 }
 
-// apiIssueCredential 调用 /Tool/FrpTunnel/issue 领取或轮换今日凭证。
+// apiIssueCredential 调用 /Tool/FrpTunnel/issue 领取或续期凭证。
 //
-// 说明：同一账号当天再次调用会轮换令牌，旧令牌立即失效；每账号每日仅一个凭证。
+// 说明：凭证有效期自领取或续期时刻起 6 小时；再次调用会轮换令牌，旧令牌立即失效。
 func apiIssueCredential(accessToken string) (CredentialData, error) {
 	// 1. 调用领证接口
 	envelope, err := formPost("/Tool/FrpTunnel/issue", url.Values{}, accessToken)
@@ -235,7 +235,7 @@ func apiIssueCredential(accessToken string) (CredentialData, error) {
 	return data, nil
 }
 
-// apiGetCurrentCredential 调用 /Tool/FrpTunnel/getCurrent 获取当前账号今日凭证状态。
+// apiGetCurrentCredential 调用 /Tool/FrpTunnel/getCurrent 获取当前账号凭证状态。
 //
 // 说明：该接口不会轮换令牌，只用于恢复界面展示和判断凭证是否仍有效。
 func apiGetCurrentCredential(accessToken string) (CurrentCredentialData, error) {
@@ -277,10 +277,10 @@ func apiCheckSubdomain(accessToken string, subdomain string) (SubdomainCheckData
 // - subdomains：按隧道顺序排列的子域名列表（最多 2 条）。
 //
 // 返回：
-// - 后端绑定结果，包含由后端分配的 proxyName（tunnel-1/tunnel-2）和规范化子域名。
+// - 服务端绑定结果，包含由服务端分配的 proxyName（tunnel-1/tunnel-2）和规范化子域名。
 // apiClientVersion 调用免登录公开接口 /Tool/FrpTunnel/clientVersion 获取客户端最新版本信息。
 //
-// 说明：该接口不需要登录，客户端启动时即可检查更新；数据来自网页端 FRP 工具版本日志。
+// 说明：该接口不需要登录，客户端启动时即可检查更新；数据来自 FRP 工具的版本日志。
 func apiClientVersion() (ClientVersionData, error) {
 	envelope, err := formPost("/Tool/FrpTunnel/clientVersion", url.Values{}, "")
 	if err != nil {
@@ -294,7 +294,7 @@ func apiClientVersion() (ClientVersionData, error) {
 }
 
 func apiSaveTunnels(accessToken string, subdomains []string) (SaveTunnelData, error) {
-	// 1. 把子域名列表转换为后端要求的 JSON 字符串：[{"subdomain":"demo"}, ...]
+	// 1. 把子域名列表转换为服务端要求的 JSON 字符串：[{"subdomain":"demo"}, ...]
 	list := make([]map[string]string, 0, len(subdomains))
 	for _, subdomain := range subdomains {
 		list = append(list, map[string]string{"subdomain": subdomain})

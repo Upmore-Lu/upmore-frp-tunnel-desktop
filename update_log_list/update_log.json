@@ -1,6 +1,42 @@
 {
   "version_explain_list": [
     {
+      "version": "1.0.1",
+      "update_time_string": "2026-12-18 00:56:56",
+      "explain_list": [
+        {
+          "type": "update",
+          "explain": "FRP内网穿透凭证改6小时滚动有效期",
+          "specify": "tunnel.go(app.go/api.go/types.go/frontend/dist/index.html): 凭证过期判断只按expireTime支持跨自然日,领取或续期后6小时过期,凭证相关文案与倒计时进度同步6小时"
+        },
+        {
+          "type": "add",
+          "explain": "新增凭证到期前提醒与一键续期",
+          "specify": "app.go(tunnel.go/frontend/dist/index.html): 新增RenewCredential续期方法,隧道运行中续期自动停止旧frpc并用新令牌重启,剩余5分钟显示续期提示条与一键续期按钮并弹出一次提醒,最后5分钟倒计时与进度条琥珀色高亮"
+        },
+        {
+          "type": "add",
+          "explain": "新增隧道配置记忆与日志复制",
+          "specify": "frontend/dist/index.html: 本地保存上次本地端口与子域名配置重开自动回填,连接日志面板新增复制日志图标按钮,恢复登录时保留已保存本地端口,启动与续期失败时自动展开连接日志面板"
+        },
+        {
+          "type": "add",
+          "explain": "新增断线自动重连与单实例运行",
+          "specify": "tunnel.go(app.go/types.go/main.go/frontend/dist/index.html): frpc意外退出且凭证有效时按退避间隔自动重连最多5次并显示重连进度,手动停止或退出或凭证过期时取消重连; main.go: 启用Wails单实例锁重复启动激活已有窗口; types.go: 版本信息补充downloadUrl字段"
+        },
+        {
+          "type": "fix",
+          "explain": "修复连接日志显示彩色控制字符",
+          "specify": "tunnel.go: readPipe读取frpc输出时剥离ANSI转义序列,日志面板不再出现彩色控制字符乱码"
+        },
+        {
+          "type": "update",
+          "explain": "优化连接失败提示与界面文案",
+          "specify": "tunnel.go: 连接服务失败界面改为通用提示,详细原因保留在连接日志; frontend/dist/index.html: 登录与凭证与到期提示文案同步6小时滚动规则"
+        }
+      ]
+    },
+    {
       "version": "1.0.0",
       "update_time_string": "2026-12-17 17:45:27",
       "explain_list": [

@@ -3,7 +3,7 @@
 // 本文件负责：
 // 1. 定义 Wails 桌面应用的启动入口；
 // 2. 将 frontend/dist 静态页面嵌入可执行文件；
-// 3. 配置窗口尺寸、背景色、关闭隐藏到托盘、生命周期回调和后端绑定对象。
+// 3. 配置窗口尺寸、背景色、关闭隐藏到托盘、生命周期回调和应用对象绑定。
 //
 // 启动关系说明：
 // - Wails 启动后会调用 App.startup 初始化登录会话和系统托盘；
@@ -65,8 +65,15 @@ func main() {
 		},
 		OnStartup:  app.startup,  // 应用启动回调
 		OnShutdown: app.shutdown, // 应用退出回调
+		// 单实例锁：重复启动时激活已有窗口，避免多个实例互相抢占同一凭证与子域名
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "upmore-frp-tunnel-desktop",
+			OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
+				go app.showMainWindowFromTray()
+			},
+		},
 		Bind: []interface{}{
-			app, // 绑定后端对象供前端调用
+			app, // 绑定应用对象供前端调用
 		},
 	})
 

@@ -1,7 +1,7 @@
-// 文件说明：app.go 是客户端的后端核心对象所在文件。
+// 文件说明：app.go 是客户端的应用核心对象所在文件。
 //
 // 主要职责：
-//  1. 定义 Wails 绑定的 App 结构体，维护登录状态、今日凭证、frpc 运行状态和日志；
+//  1. 定义 Wails 绑定的 App 结构体，维护登录状态、凭证、frpc 运行状态和日志；
 //  2. 向 Wails 生命周期注册 startup / shutdown 回调；
 //  3. 向前端提供登录、退出、领取凭证、获取凭证状态、子域名检查、端口检测、
 //     复制文本、打开浏览器、退出客户端等方法；
@@ -29,7 +29,7 @@ import (
 
 // appVersion 客户端版本号。
 // 每次发版时需要与 update_log_list/update_log.json 中最新版本号保持一致。
-const appVersion = "1.0.0"
+const appVersion = "1.0.1"
 
 const (
 	// loginWindowWidth 登录页固定窗口宽度（保证登录表单占满可用宽度）。
@@ -49,27 +49,31 @@ const (
 )
 
 // appReleaseTime 当前客户端版本的发布时间（本地时间 yyyy-MM-dd HH:mm:ss）。
-// 用于与后端返回的最新版本发布时间比较，避免本地开发版本较新时被旧版本误提示更新。
+// 用于与服务端返回的最新版本发布时间比较，避免本地开发版本较新时被旧版本误提示更新。
 // 每次发版时需要与 update_log_list/update_log.json 中最新版本的 update_time_string 保持一致。
-const appReleaseTime = "2026-12-17 17:45:27"
+const appReleaseTime = "2026-12-18 00:56:56"
 
-// App 应用结构体，是 Wails 后端绑定的核心对象。
+// App 应用结构体，是 Wails 服务端绑定的核心对象。
 // 前端通过 window.go.main.App.<方法名> 调用本结构体的导出方法。
 type App struct {
 	ctx         context.Context // Wails 运行时上下文，用于窗口、剪贴板、事件、退出等系统能力
 	mu          sync.Mutex      // 保护本结构体共享字段的互斥锁
 	session     SessionData     // 当前登录会话（包含 access_token、账号、显示名、身份类型）
 	loggedIn    bool            // 当前是否处于已登录状态
-	credential  *CredentialData // 当前内存中的今日凭证；nil 表示尚未领取或已清理，Token 不落盘
-	running     bool            // frpc 隧道当前是否正在运行
-	cmd         *exec.Cmd       // 当前运行的 frpc 子进程；nil 表示未运行
-	configPath  string          // 当前 frpc 临时配置文件路径，用于停止或退出时删除
-	logs        []LogLine       // 连接日志缓冲区（最多保留 500 行）
-	startedAt   int64           // 本次隧道启动时间（毫秒级 Unix 时间戳）
-	publicURLs  []string        // 本次运行生成的公网访问地址列表
-	expireTimer *time.Timer     // 凭证到期自动停止定时器
-	lastTunnels []TunnelInput   // 最近一次成功启动的隧道配置，供托盘“启动/停止”复用
-	quitting    bool            // 是否正在退出客户端，预留用于区分关闭窗口与真正退出
+	credential  *CredentialData // 当前内存中的凭证；nil 表示尚未领取或已清理，Token 不落盘
+	running          bool            // frpc 隧道当前是否处于运行/重连流程中
+	tunnelReady      bool            // frpc 是否已完成登录与代理启动；启动阶段退出由启动流程处理而不触发自动重连
+	reconnecting     bool            // 是否正在自动重连
+	reconnectAttempt int             // 当前自动重连尝试序号(从1开始)
+	reconnectTimer   *time.Timer     // 自动重连定时器
+	cmd              *exec.Cmd       // 当前运行的 frpc 子进程；nil 表示未运行
+	configPath       string          // 当前 frpc 临时配置文件路径，用于停止或退出时删除
+	logs             []LogLine       // 连接日志缓冲区（最多保留 500 行）
+	startedAt        int64           // 本次隧道启动时间（毫秒级 Unix 时间戳）
+	publicURLs       []string        // 本次运行生成的公网访问地址列表
+	expireTimer      *time.Timer     // 凭证到期自动停止定时器
+	lastTunnels      []TunnelInput   // 最近一次成功启动的隧道配置，供托盘“启动/停止”与自动重连复用
+	quitting         bool            // 是否正在退出客户端，预留用于区分关闭窗口与真正退出
 }
 
 // NewApp 创建 App 实例，并预分配日志切片容量。
@@ -135,6 +139,9 @@ func (a *App) applyMainWindowLayout() {
 //
 // 执行时机：应用即将退出时调用，负责停止 frpc 子进程并清理临时配置。
 func (a *App) shutdown(ctx context.Context) {
+	a.mu.Lock()
+	a.quitting = true
+	a.mu.Unlock()
 	a.StopTunnel()
 }
 
@@ -171,7 +178,7 @@ func (a *App) GetAppInfo() AppInfo {
 // 返回 Data 字段：
 // - versionExplainList：版本条目数组，每项包含 version、updateTimeString、explainList；
 // - explainList 每条包含 type、typeExplain（中文类型词）、explain、specify。
-// 供前端底部状态栏 Cv 版本入口打开“版本日志”弹框，样式与网页端 VersionLog 统一。
+// 供前端底部状态栏 Cv 版本入口打开“版本日志”弹框。
 func (a *App) GetVersionLog() ActionResult {
 	// 1. 解析内嵌的 update_log.json
 	var file VersionLogFile
@@ -206,7 +213,7 @@ func (a *App) GetVersionLog() ActionResult {
 	}
 }
 
-// versionTypeExplain 将 update_log.json 中的英文类型词转换为网页端同款中文类型词。
+// versionTypeExplain 将 update_log.json 中的英文类型词转换为中文类型词。
 func versionTypeExplain(explainType string) string {
 	switch explainType {
 	case "add":
@@ -229,7 +236,7 @@ func versionTypeExplain(explainType string) string {
 // - loggedIn：是否已登录；
 // - account：登录账号；
 // - username：显示名称；
-// - loginType：身份类型（0 系统管理员，1 客户）。
+// - loginType：登录身份类型（由服务端定义）。
 func (a *App) GetRememberedSession() ActionResult {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -275,7 +282,7 @@ func (a *App) Login(account string, password string) ActionResult {
 		return ActionResult{Success: false, Message: "请输入密码"}
 	}
 
-	// 2. 调用后端登录接口
+	// 2. 调用服务端登录接口
 	data, err := apiLogin(account, password)
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -302,7 +309,7 @@ func (a *App) SendLoginCode(email string) ActionResult {
 		return ActionResult{Success: false, Message: "请输入正确的邮箱"}
 	}
 
-	// 2. 调用后端发送邮箱验证码
+	// 2. 调用服务端发送邮箱验证码
 	message, err := apiSendLoginCode(email)
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -335,7 +342,7 @@ func (a *App) LoginByCode(email string, code string) ActionResult {
 		return ActionResult{Success: false, Message: "请输入验证码"}
 	}
 
-	// 2. 调用后端验证码登录接口
+	// 2. 调用服务端验证码登录接口
 	data, err := apiLoginByCode(email, code)
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -348,7 +355,7 @@ func (a *App) LoginByCode(email string, code string) ActionResult {
 // finishLogin 保存登录会话并组装统一登录返回结果。
 //
 // 参数说明：
-// - input_account：登录时输入的账号或邮箱，用于后端未返回账号字段时兜底展示；
+// - input_account：登录时输入的账号或邮箱，用于服务端未返回账号字段时兜底展示；
 // - data：登录接口返回的统一登录数据。
 //
 // 返回：
@@ -420,11 +427,11 @@ func (a *App) Logout() ActionResult {
 	return ActionResult{Success: true, Message: "已退出登录"}
 }
 
-// IssueCredential 领取或轮换今日凭证。
+// IssueCredential 领取或续期凭证。
 //
 // 说明：
-// - 每账号每日仅 1 个凭证，当天 23:59:59.999 过期；
-// - 当天再次调用会轮换令牌，旧令牌立即失效；
+// - 凭证有效期自领取或续期时刻起 6 小时，可跨自然日；
+// - 再次调用会轮换令牌，旧令牌立即失效；
 // - 明文令牌只保存在内存中，不返回给前端也不落盘。
 func (a *App) IssueCredential() ActionResult {
 	// 1. 读取登录令牌（在锁内取快照）
@@ -436,7 +443,7 @@ func (a *App) IssueCredential() ActionResult {
 		return ActionResult{Success: false, Message: "请先登录"}
 	}
 
-	// 2. 调用后端领取凭证
+	// 2. 调用服务端领取凭证
 	credential, err := apiIssueCredential(accessToken)
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -449,10 +456,10 @@ func (a *App) IssueCredential() ActionResult {
 	a.mu.Unlock()
 
 	// 4. 记录日志并返回给前端（不包含明文 Token）
-	a.appendLog("INFO", fmt.Sprintf("已领取今日凭证，有效期至 %s", formatMillis(credential.ExpireTime)))
+	a.appendLog("INFO", fmt.Sprintf("已领取凭证，有效期至 %s", formatMillis(credential.ExpireTime)))
 	return ActionResult{
 		Success: true,
-		Message: "领取今日凭证成功",
+		Message: "领取凭证成功",
 		Data: map[string]interface{}{
 			"credentialId":   credential.CredentialID,
 			"credentialDate": credential.CredentialDate,
@@ -463,7 +470,73 @@ func (a *App) IssueCredential() ActionResult {
 	}
 }
 
-// GetCurrentCredential 获取当前账号今日凭证状态（不会轮换令牌）。
+// RenewCredential 续期当前凭证；隧道运行中时使用新令牌自动重启 frpc。
+//
+// 说明：
+// - 先调用服务端领取/续期接口，成功后再更新内存凭证；
+// - 隧道运行中时先停止旧 frpc，再用新令牌重新启动，尽量缩短中断时间；
+// - 明文令牌只保存在内存中，不返回给前端也不落盘。
+func (a *App) RenewCredential() ActionResult {
+	// 1. 读取登录令牌与隧道运行状态
+	a.mu.Lock()
+	accessToken := a.session.AccessToken
+	loggedIn := a.loggedIn
+	wasRunning := a.running
+	lastTunnels := append([]TunnelInput(nil), a.lastTunnels...)
+	a.mu.Unlock()
+	if !loggedIn || strings.TrimSpace(accessToken) == "" {
+		return ActionResult{Success: false, Message: "请先登录"}
+	}
+
+	// 2. 调用服务端领取/续期凭证
+	credential, err := apiIssueCredential(accessToken)
+	if err != nil {
+		return ActionResult{Success: false, Message: err.Error()}
+	}
+
+	// 3. 更新内存凭证
+	a.mu.Lock()
+	copyCredential := credential
+	a.credential = &copyCredential
+	a.mu.Unlock()
+	a.appendLog("INFO", fmt.Sprintf("凭证已续期，有效期至 %s", formatMillis(credential.ExpireTime)))
+
+	// 4. 隧道运行中时用新令牌重新启动 frpc
+	if wasRunning && len(lastTunnels) > 0 {
+		a.stopTunnelInternal("凭证续期")
+		restartResult := a.StartTunnel(lastTunnels)
+		if !restartResult.Success {
+			return ActionResult{Success: false, Message: "凭证已续期，但隧道重新连接失败：" + restartResult.Message}
+		}
+		return ActionResult{
+			Success: true,
+			Message: "续期成功",
+			Data: map[string]interface{}{
+				"credentialId":   credential.CredentialID,
+				"credentialDate": credential.CredentialDate,
+				"expireTime":     credential.ExpireTime,
+				"maxTunnelNums":  credential.MaxTunnelNums,
+				"restarted":      true,
+				"publicUrls":     restartResult.Data["publicUrls"],
+			},
+		}
+	}
+
+	// 5. 未运行隧道时只更新凭证
+	return ActionResult{
+		Success: true,
+		Message: "续期成功",
+		Data: map[string]interface{}{
+			"credentialId":   credential.CredentialID,
+			"credentialDate": credential.CredentialDate,
+			"expireTime":     credential.ExpireTime,
+			"maxTunnelNums":  credential.MaxTunnelNums,
+			"restarted":      false,
+		},
+	}
+}
+
+// GetCurrentCredential 获取当前账号凭证状态（不会轮换令牌）。
 //
 // 说明：用于客户端恢复界面时展示凭证是否仍有效、已绑定哪些子域名。
 func (a *App) GetCurrentCredential() ActionResult {
@@ -476,7 +549,7 @@ func (a *App) GetCurrentCredential() ActionResult {
 		return ActionResult{Success: false, Message: "请先登录"}
 	}
 
-	// 2. 调用后端查询当前凭证状态
+	// 2. 调用服务端查询当前凭证状态
 	data, err := apiGetCurrentCredential(accessToken)
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -496,7 +569,7 @@ func (a *App) GetCurrentCredential() ActionResult {
 	// 4. 返回凭证状态和绑定列表
 	return ActionResult{
 		Success: true,
-		Message: "获取今日凭证成功",
+		Message: "获取凭证成功",
 		Data: map[string]interface{}{
 			"credentialId":   data.CredentialID,
 			"credentialDate": data.CredentialDate,
@@ -508,14 +581,14 @@ func (a *App) GetCurrentCredential() ActionResult {
 	}
 }
 
-// CheckSubdomain 检查子域名格式与当天占用情况。
+// CheckSubdomain 检查子域名格式与当前占用情况。
 //
 // 参数说明：
-// - subdomain：用户输入的原始子域名前缀（会自动 trim 后发给后端）。
+// - subdomain：用户输入的原始子域名前缀（会自动 trim 后发给服务端）。
 //
 // 返回 Data：
 // - available：是否可用；
-// - normalizedSubdomain：后端规范化后的子域名；
+// - normalizedSubdomain：服务端规范化后的子域名；
 // - reason：不可用原因。
 func (a *App) CheckSubdomain(subdomain string) ActionResult {
 	// 1. 读取登录令牌
@@ -527,7 +600,7 @@ func (a *App) CheckSubdomain(subdomain string) ActionResult {
 		return ActionResult{Success: false, Message: "请先登录"}
 	}
 
-	// 2. 调用后端子域名检查接口
+	// 2. 调用服务端子域名检查接口
 	data, err := apiCheckSubdomain(accessToken, strings.TrimSpace(subdomain))
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -548,7 +621,7 @@ func (a *App) CheckSubdomain(subdomain string) ActionResult {
 // CheckClientUpdate 检查客户端是否有新版本（仅启动时调用一次）。
 //
 // 判断逻辑：
-// 1. 调用后端公开版本检查接口获取最新版本号、发布时间、更新说明和工具详情页地址；
+// 1. 调用服务端公开版本检查接口获取最新版本号、发布时间、更新说明和工具详情页地址；
 // 2. 最新版本号与本地 appVersion 不同，且发布时间晚于本地 appReleaseTime 时才提示；
 // 3. 网络失败或解析失败时返回 Success=false，前端静默忽略，不干扰用户操作。
 //
@@ -560,7 +633,7 @@ func (a *App) CheckSubdomain(subdomain string) ActionResult {
 // - explainList：更新内容列表（type/typeExplain/explain/specify）；
 // - detailUrl：点击“前往下载”打开的工具详情页地址。
 func (a *App) CheckClientUpdate() ActionResult {
-	// 1. 请求后端最新版本信息
+	// 1. 请求服务端最新版本信息
 	data, err := apiClientVersion()
 	if err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -783,12 +856,6 @@ func formatMillis(ms int64) string {
 		return "—"
 	}
 	return time.UnixMilli(ms).Format("2006-01-02 15:04:05")
-}
-
-// todayDateString 返回当前本地日期字符串，格式 yyyy-MM-dd。
-// 用于与后端返回的 credentialDate 比对凭证是否属于今天。
-func todayDateString() string {
-	return time.Now().Format("2006-01-02")
 }
 
 // firstNonEmpty 返回参数列表中第一个去除空白后非空的字符串。

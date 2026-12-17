@@ -2,8 +2,8 @@
 //
 // 核心流程（StartTunnel）：
 // 1. 校验前端提交的隧道配置（1~2 条，端口合法，子域名非空且不重复）；
-// 2. 确保当前有可用的今日凭证，没有或已过期时自动重新领取；
-// 3. 调用后端保存子域名绑定，拿到后端分配的 proxyName（tunnel-1/tunnel-2）；
+// 2. 确保当前有可用的凭证，没有或已过期时自动重新领取；
+// 3. 调用服务端保存子域名绑定，拿到服务端分配的 proxyName（tunnel-1/tunnel-2）；
 // 4. 生成临时 frpc.toml 配置文件（权限 0600）并定位本地 frpc 可执行文件；
 // 5. 启动 frpc 子进程，异步读取标准输出/错误输出写入日志面板；
 // 6. 设置凭证到期自动停止定时器，到期后自动停止隧道并通知前端；
@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -33,11 +34,25 @@ const (
 	defaultFrpServerAddr = "47.109.183.75"
 	// defaultFrpServerPort 默认 frps 服务端端口（客户端连接端口），可用环境变量 UPMORE_FRP_SERVER_PORT 覆盖。
 	defaultFrpServerPort = 60005
-	// maxTunnelNums 单个凭证允许同时运行的最大隧道数，与后端默认值 2 保持一致。
+	// maxTunnelNums 单个凭证允许同时运行的最大隧道数，与服务端默认值 2 保持一致。
 	maxTunnelNums = 2
 	// frpcStartupTimeout 等待 frpc 登录并启动全部代理的超时时间。
 	frpcStartupTimeout = 6 * time.Second
+	// frpcReconnectMaxAttempts frpc 意外退出后凭证有效期内自动重连的最大尝试次数。
+	frpcReconnectMaxAttempts = 5
+	// frpcReconnectInitialDelay 首次自动重连等待时间。
+	frpcReconnectInitialDelay = 2 * time.Second
+	// frpcReconnectMaxDelay 自动重连最大等待间隔。
+	frpcReconnectMaxDelay = 30 * time.Second
 )
+
+// ansiEscapePattern 匹配 frpc 输出中的 ANSI 颜色控制序列，日志面板展示前剔除。
+var ansiEscapePattern = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+
+// stripAnsiEscape 移除文本中的 ANSI 转义序列，避免日志面板出现控制字符乱码。
+func stripAnsiEscape(text string) string {
+	return ansiEscapePattern.ReplaceAllString(text, "")
+}
 
 // frpServerAddr 返回当前使用的 frps 服务端地址。
 // 优先级：环境变量 UPMORE_FRP_SERVER_ADDR > 默认地址 47.109.183.75。
@@ -69,6 +84,11 @@ func frpServerPort() int {
 // - 成功时返回 publicUrls（公网访问地址列表）、expireTime（凭证过期时间）、credentialId；
 // - 失败时返回 Success=false 和具体原因。
 func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
+	return a.startTunnelInternal(tunnels, false)
+}
+
+// startTunnelInternal 启动隧道的内部实现，reconnect 为 true 时表示自动重连流程。
+func (a *App) startTunnelInternal(tunnels []TunnelInput, reconnect bool) ActionResult {
 	// 1. 校验前端传入的隧道配置
 	if err := validateTunnelInputs(tunnels); err != nil {
 		return ActionResult{Success: false, Message: err.Error()}
@@ -76,9 +96,13 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 
 	// 2. 在锁内检查登录状态与当前运行状态
 	a.mu.Lock()
-	if a.running {
+	if a.running && !reconnect {
 		a.mu.Unlock()
 		return ActionResult{Success: false, Message: "隧道已在运行，请先停止"}
+	}
+	if reconnect && !a.reconnecting {
+		a.mu.Unlock()
+		return ActionResult{Success: false, Message: "隧道已停止"}
 	}
 	loggedIn := a.loggedIn
 	accessToken := a.session.AccessToken
@@ -88,13 +112,16 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 		return ActionResult{Success: false, Message: "请先登录"}
 	}
 
-	// 3. 确保有可用的今日凭证
+	// 3. 确保有可用的凭证
 	// 以下情况需要重新领取：
 	// - 内存中还没有凭证（例如刚恢复登录状态但尚未调用 issue）；
-	// - 凭证日期不是今天；
-	// - 凭证过期时间已经到达或超过。
+	// - 凭证过期时间已经到达或超过（滚动有效期可跨自然日，仅按过期时间判断）。
+	// 自动重连场景下凭证过期不静默续期，交由重连流程停止隧道并提示重新领取。
 	now := time.Now().UnixMilli()
-	if credential == nil || credential.CredentialDate != todayDateString() || credential.ExpireTime <= now {
+	if credential == nil || credential.ExpireTime <= now {
+		if reconnect {
+			return ActionResult{Success: false, Message: "凭证已过期，请重新领取"}
+		}
 		fresh, err := apiIssueCredential(accessToken)
 		if err != nil {
 			return ActionResult{Success: false, Message: err.Error()}
@@ -104,11 +131,11 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 		a.credential = &copyCredential
 		a.mu.Unlock()
 		credential = &copyCredential
-		a.appendLog("INFO", "已领取今日凭证")
+		a.appendLog("INFO", "已领取凭证")
 	}
 
-	// 4. 整理子域名列表并调用后端保存绑定
-	// 后端会按提交顺序为每条隧道分配 proxyName：tunnel-1、tunnel-2。
+	// 4. 整理子域名列表并调用服务端保存绑定
+	// 服务端会按提交顺序为每条隧道分配 proxyName：tunnel-1、tunnel-2。
 	subdomains := make([]string, 0, len(tunnels))
 	for _, tunnel := range tunnels {
 		subdomains = append(subdomains, strings.ToLower(strings.TrimSpace(tunnel.Subdomain)))
@@ -118,7 +145,7 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 		return ActionResult{Success: false, Message: err.Error()}
 	}
 	if len(saveData.TunnelList) != len(tunnels) {
-		return ActionResult{Success: false, Message: "后端返回的隧道绑定数量与配置不一致"}
+		return ActionResult{Success: false, Message: "服务端返回的隧道绑定数量与配置不一致"}
 	}
 
 	// 5. 以保存接口返回的过期时间为准更新内存凭证
@@ -168,11 +195,26 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 	// 10. 在锁内保存运行状态并设置凭证到期自动停止定时器
 	startedAt := time.Now().UnixMilli()
 	a.mu.Lock()
+	if reconnect && !a.reconnecting {
+		a.mu.Unlock()
+		_ = cmd.Process.Kill()
+		_ = os.Remove(configPath)
+		return ActionResult{Success: false, Message: "隧道已停止"}
+	}
 	a.cmd = cmd
 	a.running = true
+	a.tunnelReady = false
 	a.configPath = configPath
-	a.startedAt = startedAt
-	a.publicURLs = publicURLs
+	if !reconnect {
+		a.startedAt = startedAt
+		a.reconnecting = false
+		a.reconnectAttempt = 0
+		if a.reconnectTimer != nil {
+			a.reconnectTimer.Stop()
+			a.reconnectTimer = nil
+		}
+		a.publicURLs = publicURLs
+	}
 	a.lastTunnels = append([]TunnelInput(nil), tunnels...)
 	if a.expireTimer != nil {
 		a.expireTimer.Stop()
@@ -182,10 +224,10 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 	remaining := time.Until(time.UnixMilli(expireTime))
 	if remaining > 0 {
 		a.expireTimer = time.AfterFunc(remaining, func() {
-			// 到达当天 23:59:59.999 后自动停止隧道并提醒用户
-			a.appendLog("WARN", "今日凭证已到期，隧道自动停止")
+			// 到达凭证过期时间后自动停止隧道并提醒用户
+			a.appendLog("WARN", "凭证已到期，隧道自动停止")
 			a.stopTunnelInternal("凭证到期")
-			a.emit("tunnel-expired", "今日凭证已过期，请明天重新领取")
+			a.emit("tunnel-expired", "凭证已过期，请重新领取")
 		})
 	}
 	a.mu.Unlock()
@@ -198,12 +240,30 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 
 	// 12. 等待 frpc 登录并启动全部代理，避免连接失败时误报启动成功
 	if startupErr := a.waitFrpcReady(startupEvents, len(saveData.TunnelList)); startupErr != "" {
-		a.stopTunnelInternal("启动失败")
+		if reconnect {
+			a.cleanupFailedProcess(cmd, configPath)
+		} else {
+			a.stopTunnelInternal("启动失败")
+		}
 		return ActionResult{Success: false, Message: startupErr}
 	}
 
-	// 13. 写启动日志并推送运行状态事件
-	a.appendLog("INFO", fmt.Sprintf("隧道已启动，共 %d 条", len(publicURLs)))
+	// 13. 标记隧道就绪 写启动日志并推送运行状态事件
+	a.mu.Lock()
+	a.tunnelReady = true
+	a.publicURLs = publicURLs
+	a.reconnecting = false
+	a.reconnectAttempt = 0
+	if a.reconnectTimer != nil {
+		a.reconnectTimer.Stop()
+		a.reconnectTimer = nil
+	}
+	a.mu.Unlock()
+	if reconnect {
+		a.appendLog("INFO", fmt.Sprintf("自动重连成功，共 %d 条", len(publicURLs)))
+	} else {
+		a.appendLog("INFO", fmt.Sprintf("隧道已启动，共 %d 条", len(publicURLs)))
+	}
 	a.emit("tunnel-state", a.GetTunnelState())
 
 	// 14. 返回启动结果给前端
@@ -214,6 +274,7 @@ func (a *App) StartTunnel(tunnels []TunnelInput) ActionResult {
 			"publicUrls":   publicURLs,
 			"expireTime":   expireTime,
 			"credentialId": credential.CredentialID,
+			"reconnected":  reconnect,
 		},
 	}
 }
@@ -238,14 +299,11 @@ func (a *App) waitFrpcReady(events <-chan string, tunnelNums int) string {
 			lower := strings.ToLower(line)
 			// 进程提前退出说明启动失败
 			if strings.Contains(lower, "__exited__") {
-				return "frpc 已退出，隧道启动失败，请查看连接日志"
+				return "frpc 已退出，隧道启动失败，详情请查看连接日志"
 			}
-			// 明确失败关键字优先返回，避免等待超时
+			// 明确失败关键字优先返回，避免等待超时；界面只给通用提示，详细原因留在连接日志
 			if strings.Contains(lower, "login to the server failed") || strings.Contains(lower, "connect to server error") || strings.Contains(lower, "start proxy error") || strings.Contains(lower, "start error") {
-				if strings.Contains(lower, "invalid meta token") {
-					return "连接 FRP 服务端失败：认证令牌无效，请确认服务端已启用新版认证插件"
-				}
-				return "隧道启动失败，请查看连接日志"
+				return "连接服务失败，请稍后重试"
 			}
 			// 登录成功与代理启动成功标记
 			if strings.Contains(lower, "login to the server success") || strings.Contains(lower, "login to server success") {
@@ -261,14 +319,14 @@ func (a *App) waitFrpcReady(events <-chan string, tunnelNums int) string {
 			if loginSuccess && proxySuccessNums > 0 {
 				return ""
 			}
-			return "连接 FRP 服务端超时，请查看连接日志确认网络与服务端状态"
+			return "连接服务超时，请查看连接日志确认网络状态"
 		}
 	}
 }
 
 // StopTunnel 停止当前运行的隧道（由前端“停止隧道”按钮调用）。
 //
-// 说明：当天停止后可重新启动，不扣新额度；底层调用 stopTunnelInternal 完成清理。
+// 说明：有效期内停止后可重新启动，不扣新额度；底层调用 stopTunnelInternal 完成清理。
 func (a *App) StopTunnel() ActionResult {
 	a.stopTunnelInternal("手动停止")
 	return ActionResult{Success: true, Message: "隧道已停止"}
@@ -291,11 +349,18 @@ func (a *App) stopTunnelInternal(reason string) {
 	configPath := a.configPath
 	a.cmd = nil
 	a.running = false
+	a.tunnelReady = false
+	a.reconnecting = false
+	a.reconnectAttempt = 0
 	a.configPath = ""
 	a.publicURLs = nil
 	if a.expireTimer != nil {
 		a.expireTimer.Stop()
 		a.expireTimer = nil
+	}
+	if a.reconnectTimer != nil {
+		a.reconnectTimer.Stop()
+		a.reconnectTimer = nil
 	}
 	a.mu.Unlock()
 
@@ -326,23 +391,54 @@ func (a *App) waitProcess(cmd *exec.Cmd, configPath string, startupEvents chan<-
 	// 1. 阻塞等待进程退出
 	waitErr := cmd.Wait()
 
-	// 2. 判断是否仍是当前隧道，并在锁内更新状态
+	// 2. 判断是否仍是当前隧道
 	a.mu.Lock()
 	isCurrent := a.cmd == cmd
-	if isCurrent {
+	if !isCurrent {
+		a.mu.Unlock()
+		return
+	}
+	// 2-1. 启动阶段退出由启动流程处理 不在此触发自动重连
+	if !a.tunnelReady {
 		a.cmd = nil
-		a.running = false
 		a.configPath = ""
+		a.mu.Unlock()
+		_ = os.Remove(configPath)
+		if waitErr != nil {
+			a.appendLog("WARN", "frpc 已退出: "+waitErr.Error())
+		} else {
+			a.appendLog("INFO", "frpc 已退出")
+		}
+		notifyStartupEvent(startupEvents, "__exited__")
+		return
+	}
+	// 2-2. 运行阶段意外退出：凭证有效且未退出程序时进入自动重连
+	now := time.Now().UnixMilli()
+	credentialValid := a.credential != nil && a.credential.ExpireTime > now
+	willReconnect := !a.quitting && a.running && credentialValid && len(a.lastTunnels) > 0
+	a.cmd = nil
+	a.configPath = ""
+	a.tunnelReady = false
+	if willReconnect {
+		a.reconnecting = true
+		a.reconnectAttempt = 1
+		a.publicURLs = nil
+		a.reconnectTimer = time.AfterFunc(frpcReconnectInitialDelay, a.attemptReconnect)
+	} else {
+		a.running = false
+		a.reconnecting = false
+		a.reconnectAttempt = 0
 		a.publicURLs = nil
 		if a.expireTimer != nil {
 			a.expireTimer.Stop()
 			a.expireTimer = nil
 		}
+		if a.reconnectTimer != nil {
+			a.reconnectTimer.Stop()
+			a.reconnectTimer = nil
+		}
 	}
 	a.mu.Unlock()
-	if !isCurrent {
-		return
-	}
 
 	// 3. 清理临时配置文件并记录退出日志
 	_ = os.Remove(configPath)
@@ -351,10 +447,108 @@ func (a *App) waitProcess(cmd *exec.Cmd, configPath string, startupEvents chan<-
 	} else {
 		a.appendLog("INFO", "frpc 已退出")
 	}
+	if willReconnect {
+		a.appendLog("WARN", fmt.Sprintf("连接已断开，%s 后尝试自动重连（第 1/%d 次）", frpcReconnectInitialDelay.String(), frpcReconnectMaxAttempts))
+	}
 
 	// 4. 通知前端刷新运行状态，并通知启动等待协程进程已退出
 	a.emit("tunnel-state", a.GetTunnelState())
 	notifyStartupEvent(startupEvents, "__exited__")
+}
+
+// attemptReconnect 执行一次自动重连尝试，失败后按退避间隔继续重试，超过上限或凭证过期后停止。
+func (a *App) attemptReconnect() {
+	// 1. 读取状态并校验是否仍需重连
+	a.mu.Lock()
+	if !a.running || !a.reconnecting {
+		a.mu.Unlock()
+		return
+	}
+	tunnels := append([]TunnelInput(nil), a.lastTunnels...)
+	attempt := a.reconnectAttempt
+	credential := a.credential
+	a.mu.Unlock()
+	if len(tunnels) == 0 {
+		a.stopTunnelInternal("重连失败")
+		return
+	}
+	// 2. 凭证过期或失效时停止重连并提示重新领取
+	if credential == nil || credential.ExpireTime <= time.Now().UnixMilli() {
+		a.appendLog("WARN", "凭证已过期，停止自动重连")
+		a.stopTunnelInternal("凭证到期")
+		a.emit("tunnel-expired", "凭证已过期，请重新领取")
+		return
+	}
+	// 3. 尝试重新启动 frpc
+	a.appendLog("INFO", fmt.Sprintf("开始第 %d/%d 次自动重连", attempt, frpcReconnectMaxAttempts))
+	result := a.startTunnelInternal(tunnels, true)
+	if result.Success {
+		return
+	}
+	// 4. 重连失败处理
+	a.mu.Lock()
+	stillReconnecting := a.running && a.reconnecting
+	credential = a.credential
+	a.mu.Unlock()
+	if !stillReconnecting {
+		return
+	}
+	if credential == nil || credential.ExpireTime <= time.Now().UnixMilli() {
+		a.appendLog("WARN", "凭证已过期，停止自动重连")
+		a.stopTunnelInternal("凭证到期")
+		a.emit("tunnel-expired", "凭证已过期，请重新领取")
+		return
+	}
+	if attempt >= frpcReconnectMaxAttempts {
+		a.appendLog("WARN", "自动重连失败，已停止重试："+result.Message)
+		a.stopTunnelInternal("重连失败")
+		a.emit("tunnel-reconnect-failed", "隧道连接已断开，自动重连失败，请检查网络或连接日志后重新启动")
+		return
+	}
+	next_attempt := attempt + 1
+	delay := reconnectDelay(next_attempt)
+	a.mu.Lock()
+	if !a.running || !a.reconnecting {
+		a.mu.Unlock()
+		return
+	}
+	a.reconnectAttempt = next_attempt
+	a.reconnectTimer = time.AfterFunc(delay, a.attemptReconnect)
+	a.mu.Unlock()
+	a.appendLog("WARN", fmt.Sprintf("第 %d/%d 次自动重连失败：%s，%s 后重试", attempt, frpcReconnectMaxAttempts, result.Message, delay.String()))
+	a.emit("tunnel-state", a.GetTunnelState())
+}
+
+// reconnectDelay 计算第 attempt 次自动重连前的退避等待时间。
+func reconnectDelay(attempt int) time.Duration {
+	if attempt <= 1 {
+		return frpcReconnectInitialDelay
+	}
+	delay := frpcReconnectInitialDelay
+	for i := 2; i <= attempt; i++ {
+		delay *= 2
+		if delay >= frpcReconnectMaxDelay {
+			return frpcReconnectMaxDelay
+		}
+	}
+	return delay
+}
+
+// cleanupFailedProcess 清理自动重连单次尝试失败的 frpc 进程与临时配置，保留重连状态由重连流程继续调度。
+func (a *App) cleanupFailedProcess(cmd *exec.Cmd, configPath string) {
+	a.mu.Lock()
+	if a.cmd == cmd {
+		a.cmd = nil
+		a.configPath = ""
+	}
+	a.tunnelReady = false
+	a.mu.Unlock()
+	if cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+	}
+	if configPath != "" {
+		_ = os.Remove(configPath)
+	}
 }
 
 // readPipe 持续读取 frpc 的某一路输出管道，把每一行内容写入日志面板。
@@ -369,7 +563,7 @@ func (a *App) readPipe(reader io.ReadCloser, prefix string, startupEvents chan<-
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+		line := strings.TrimSpace(stripAnsiEscape(scanner.Text()))
 		if line == "" {
 			continue
 		}
@@ -422,13 +616,16 @@ func (a *App) GetTunnelState() TunnelState {
 
 	// 4. 返回状态快照
 	return TunnelState{
-		Running:          a.running,
-		PublicURLs:       urlsCopy,
-		ExpireTime:       expireTime,
-		RemainingSeconds: remainingSeconds,
-		StartedAt:        a.startedAt,
-		CredentialID:     credentialID,
-		Logs:             logsCopy,
+		Running:              a.running,
+		Reconnecting:         a.reconnecting,
+		ReconnectAttempt:     a.reconnectAttempt,
+		ReconnectMaxAttempts: frpcReconnectMaxAttempts,
+		PublicURLs:           urlsCopy,
+		ExpireTime:           expireTime,
+		RemainingSeconds:     remainingSeconds,
+		StartedAt:            a.startedAt,
+		CredentialID:         credentialID,
+		Logs:                 logsCopy,
 	}
 }
 
@@ -516,8 +713,8 @@ func validateTunnelInputs(tunnels []TunnelInput) error {
 // writeFrpcConfig 生成 frpc 0.68.1 所需的 TOML 临时配置文件。
 //
 // 参数说明：
-// - credential：今日凭证（提供凭证 ID 和明文令牌）；
-// - bindings：后端返回的代理名与子域名绑定列表；
+// - credential：当前凭证（提供凭证 ID 和明文令牌）；
+// - bindings：服务端返回的代理名与子域名绑定列表；
 // - tunnels：前端提交的本地端口配置（与 bindings 按顺序一一对应）。
 //
 // 返回值：成功返回临时配置文件路径；失败返回错误原因。
