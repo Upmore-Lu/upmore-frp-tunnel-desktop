@@ -1,0 +1,25 @@
+{
+  "version_explain_list": [
+    {
+      "version": "1.0.0",
+      "update_time_string": "2026-12-17 17:45:27",
+      "explain_list": [
+        {
+          "type": "add",
+          "explain": "新增FRP内网穿透客户端",
+          "specify": "main.go(app.go/tunnel.go/store.go/api.go/tray.go/frontend/dist/index.html): Upmore FRP Tunnel 客户端 1.0.0 初版支持账号密码与邮箱验证码登录,自动领取每日凭证,配置最多2条HTTP隧道(本地端口检测,子域名格式与占用校验,随机生成子域名),内嵌显示公网地址并可复制或打开,连接日志面板,系统凭据记住登录状态,凭证每日23:59:59.999自动过期并支持重新领取"
+        },
+        {
+          "type": "add",
+          "explain": "新增客户端界面与托盘交互",
+          "specify": "frontend/dist/index.html(tray.go/tray_hook_windows.go/tray_hook_other.go/app.go/main.go): 标题栏品牌简化为Upmore FRP Tunnel,Logo新增网页端同款流线环悬浮动画与字标下划线动画,点击展开下拉菜单含账号信息/检查更新/退出登录;底部状态栏显示今日凭证倒计时与过期重新领取与Cv版本日志入口;本地服务卡片标题右侧新增加号图标添加第二条隧道(满2条或运行中置灰并气泡提示),隧道2移除改垃圾桶图标,随机子域名/清空日志/展开收起日志改图标按钮,所有图标与倒计时统一自定义气泡提示;支持亮暗主题切换持久化与暗色标题栏分层与标题栏底部阴影,连接日志默认收起;托盘左键单击不弹菜单,左键双击恢复并显示主窗口,右键弹出菜单含显示主窗口/启动停止隧道/检查更新/退出"
+        },
+        {
+          "type": "add",
+          "explain": "新增客户端检查更新与版本日志",
+          "specify": "app.go(api.go/frontend/dist/index.html/update_log_list/update_log.json): 新增启动静默检查更新与Logo菜单及托盘右键手动检查更新,发现新版本弹框展示版本对比/发布时间/更新内容并可前往工具详情页下载,无更新时提示当前已是最新版本;底部Cv版本入口打开版本日志弹框展示版本时间与更新条目并读取客户端版本文件;同步1.0.0版本号与发布时间展示"
+        }
+      ]
+    }
+  ]
+}

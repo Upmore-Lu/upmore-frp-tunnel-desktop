@@ -1,0 +1,8 @@
+build/
+dist/
+frontend/wailsjs/
+node_modules/
+*.exe
+*.log
+.DS_Store
+README_Private.md

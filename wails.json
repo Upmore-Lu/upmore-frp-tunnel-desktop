@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "upmore_frp_tunnel_desktop",
+  "outputfilename": "UpmoreFRPTunnel",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Upmore.Mr.Lu",
+    "email": "upmore@foxmail.com"
+  },
+  "info": {
+    "companyName": "Upmore",
+    "productName": "Upmore FRP Tunnel",
+    "productVersion": "1.0.0",
+    "comments": "Upmore FRP 内网穿透客户端"
+  }
+}
