@@ -1,6 +1,27 @@
 {
   "version_explain_list": [
     {
+      "version": "1.0.3",
+      "update_time_string": "2026-12-20 02:03:37",
+      "explain_list": [
+        {
+          "type": "add",
+          "explain": "新增Windows客户端自动更新",
+          "specify": "update.go(update_windows.go/update_other.go/app.go/frontend/dist/index.html): 更新弹框主按钮改为下载并更新,下载并解压校验更新包后停止当前隧道,由独立PowerShell更新脚本在旧进程退出后替换安装目录中的程序文件并启动新版本,替换或启动失败自动回滚并恢复旧版本,仅Windows支持自动更新,macOS与Linux保留源码与构建脚本"
+        },
+        {
+          "type": "update",
+          "explain": "更新弹框新增下载进度与网页下载入口",
+          "specify": "frontend/dist/index.html: 更新弹框头部显示[Upmore FRP 内网穿透],更新弹框提示更新会断开当前隧道,展示下载进度与更新状态,更新进行中禁止关闭弹框,失败时展示原因并可重试下载并更新,保留前往网页下载与稍后再说按钮作为备用操作"
+        },
+        {
+          "type": "add",
+          "explain": "新增更新包下载与安全解压校验",
+          "specify": "update.go: 下载安装包支持进度回调与超时控制,解压前校验客户端与frpc程序并防止zip路径穿越与解压体积超限,程序目录无写入权限时提前提示移到可写目录或前往网页下载"
+        }
+      ]
+    },
+    {
       "version": "1.0.2",
       "update_time_string": "2026-12-18 15:40:00",
       "explain_list": [

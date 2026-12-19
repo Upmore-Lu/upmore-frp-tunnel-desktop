@@ -909,6 +909,13 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 .update-foot .btn:hover:not(:disabled) { border-color: rgba(var(--line-rgb), .14); background: var(--surface-3); }
 .update-foot .btn.primary { border-color: rgba(var(--accent-rgb), .35); background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .update-foot .btn.primary:hover:not(:disabled) { background: var(--accent-strong); }
+.update-foot .btn.update-fallback { margin-right: auto; border-color: transparent; background: transparent; color: var(--text-muted); padding: 0 6px; }
+.update-foot .btn.update-fallback:hover:not(:disabled) { border-color: transparent; background: transparent; color: var(--text); }
+.update-note { flex: none; margin-top: 12px; color: var(--text-muted); font-size: 12px; line-height: 1.7; }
+.update-status { flex: none; margin-top: 10px; color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.update-status.is-error { color: var(--danger); }
+.update-progress { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgba(var(--line-rgb), .1); }
+.update-progress-fill { display: block; width: 0%; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
 @media (max-width: 560px) {
     .update-row { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
@@ -937,7 +944,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                 <button id="menuCheckUpdate" class="brand-menu-item" type="button" role="menuitem">
                     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 1 0 .6 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20 4v7h-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     <span id="menuCheckUpdateText">检查更新</span>
-                    <span id="menuVersion" class="menu-item-tail">v1.0.2</span>
+                    <span id="menuVersion" class="menu-item-tail">v1.0.3</span>
                 </button>
                 <button id="menuLogout" class="brand-menu-item is-danger" type="button" role="menuitem" hidden>
                     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M18 12H9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1049,7 +1056,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         </div>
         <div class="statusbar-right">
             <i id="statusDivider" class="status-divider" hidden></i>
-            <button id="versionLink" class="version-link" type="button" data-tip="Cv = Client Version 客户端版本，点击查看版本说明"><span>Cv:</span><b id="versionText">1.0.2</b></button>
+            <button id="versionLink" class="version-link" type="button" data-tip="Cv = Client Version 客户端版本，点击查看版本说明"><span>Cv:</span><b id="versionText">1.0.3</b></button>
         </div>
     </div>
 </div>
@@ -1074,7 +1081,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 <div id="updateMask" class="update-mask" hidden>
     <div class="update-dialog" role="dialog" aria-modal="true" aria-labelledby="updateHeadline">
         <div class="update-head">
-            <span class="update-plate" role="heading" aria-level="2">[Upmore FRP隧道客户端]</span>
+            <span class="update-plate" role="heading" aria-level="2">[Upmore FRP 内网穿透]</span>
             <span id="updateHeadline" class="update-question">已有新版本</span>
         </div>
         <div class="update-body">
@@ -1082,9 +1089,9 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                 <div class="update-row">
                     <span class="update-label">版本比较：</span>
                     <span class="update-value">
-                        <b id="updateCurrent" class="update-now">1.0.2</b>
+                        <b id="updateCurrent" class="update-now">1.0.3</b>
                         <span class="update-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-                        <b id="updateNext" class="update-next">1.0.2</b>
+                        <b id="updateNext" class="update-next">1.0.3</b>
                     </span>
                 </div>
                 <div id="updateTimeRow" class="update-row">
@@ -1092,14 +1099,20 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                     <span id="updateTime" class="update-value">—</span>
                 </div>
             </div>
+            <div class="update-note">更新会断开当前隧道，下载完成后自动重启客户端。</div>
             <div id="updateContentWrap" class="update-content" hidden>
                 <div class="update-section">更新内容：</div>
                 <div id="updateList" class="update-list"></div>
             </div>
+            <div id="updateStatus" class="update-status" hidden>
+                <div id="updateStatusText" class="update-status-text"></div>
+                <div id="updateProgressTrack" class="update-progress" hidden><i id="updateProgressFill" class="update-progress-fill"></i></div>
+            </div>
         </div>
         <div class="update-foot">
+            <button id="updateFallbackBtn" class="btn update-fallback" type="button">前往网页下载</button>
             <button id="updateLaterBtn" class="btn" type="button">稍后再说</button>
-            <button id="updateDownloadBtn" class="btn primary" type="button">前往下载</button>
+            <button id="updateDownloadBtn" class="btn primary" type="button">下载并更新</button>
         </div>
     </div>
 </div>
@@ -1127,6 +1140,8 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     var codeCountdownTimer = null;
     var codeCountdown = 0;
     var updateDetailUrl = 'https://upmore.cn/workbench/tools/frp_tunnel';
+    var updateApplying = false;
+    var updateTargetData = null;
     var versionLogLoaded = false;
     var tooltipTarget = null;
 
@@ -1272,6 +1287,8 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     }
     function setToastMessage(message) { toast(message, false); }
     function showUpdateDialog(data) {
+        updateTargetData = data || {};
+        updateApplying = false;
         $('updateCurrent').textContent = data.currentVersion || '';
         $('updateNext').textContent = data.version || '';
         if (data.updateTimeString) {
@@ -1292,10 +1309,87 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             listEl.innerHTML = '';
             $('updateContentWrap').hidden = true;
         }
+        setUpdateStatus('', false);
+        setUpdateProgress(null);
+        $('updateDownloadBtn').disabled = false;
+        $('updateDownloadBtn').textContent = '下载并更新';
+        $('updateLaterBtn').disabled = false;
+        $('updateFallbackBtn').disabled = false;
         $('updateMask').hidden = false;
     }
     function hideUpdateDialog() {
+        if (updateApplying) {
+            return;
+        }
         $('updateMask').hidden = true;
+    }
+    function setUpdateStatus(message, isError) {
+        var wrap = $('updateStatus');
+        var text = $('updateStatusText');
+        if (!wrap || !text) return;
+        if (!message) {
+            wrap.hidden = true;
+            text.textContent = '';
+            wrap.classList.remove('is-error');
+            return;
+        }
+        wrap.hidden = false;
+        text.textContent = message;
+        if (isError) {
+            wrap.classList.add('is-error');
+        } else {
+            wrap.classList.remove('is-error');
+        }
+    }
+    function setUpdateProgress(percent) {
+        var track = $('updateProgressTrack');
+        var fill = $('updateProgressFill');
+        if (!track || !fill) return;
+        if (percent === null || percent === undefined) {
+            track.hidden = true;
+            fill.style.width = '0%';
+            return;
+        }
+        var value = Math.max(0, Math.min(100, Number(percent) || 0));
+        track.hidden = false;
+        fill.style.width = value + '%';
+    }
+    async function applyClientUpdate() {
+        if (updateApplying) {
+            return;
+        }
+        updateApplying = true;
+        var downloadBtn = $('updateDownloadBtn');
+        var laterBtn = $('updateLaterBtn');
+        var fallbackBtn = $('updateFallbackBtn');
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = '更新中…';
+        laterBtn.disabled = true;
+        fallbackBtn.disabled = true;
+        setUpdateProgress(null);
+        setUpdateStatus('正在准备更新…', false);
+        var result = null;
+        try {
+            result = await call('ApplyClientUpdate');
+        } catch (error) {
+            result = { success: false, message: '自动更新失败，请前往网页下载' };
+        }
+        if (!result || !result.success) {
+            updateApplying = false;
+            var errorMessage = (result && result.message) || '自动更新失败，请前往网页下载';
+            downloadBtn.disabled = false;
+            downloadBtn.textContent = '重试下载并更新';
+            laterBtn.disabled = false;
+            fallbackBtn.disabled = false;
+            setUpdateProgress(null);
+            setUpdateStatus(errorMessage, true);
+            toast(errorMessage, true);
+            return;
+        }
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = '正在重启…';
+        setUpdateProgress(null);
+        setUpdateStatus((result && result.message) || '更新准备完成，客户端即将重启…', false);
     }
     async function checkClientUpdate(manual) {
         // 启动时静默检查一次；manual=true 表示用户主动点击“检查更新”菜单项或托盘菜单，需要给出明确反馈
@@ -1316,7 +1410,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                 showUpdateDialog(result.data);
                 if (manual) toast('发现新版本 v' + result.data.version);
             } else if (manual) {
-                toast('当前已是最新版本 v' + (result.data.currentVersion || '1.0.2'));
+                toast('当前已是最新版本 v' + (result.data.currentVersion || '1.0.3'));
             }
         } else if (manual) {
             toast((result && result.message) || '检查更新失败', true);
@@ -1951,7 +2045,11 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             if (App && App.OpenURL) { App.OpenURL('https://upmore.cn/'); }
         });
         $('updateLaterBtn').addEventListener('click', hideUpdateDialog);
-        $('updateDownloadBtn').addEventListener('click', function () {
+        $('updateDownloadBtn').addEventListener('click', applyClientUpdate);
+        $('updateFallbackBtn').addEventListener('click', function () {
+            if (updateApplying) {
+                return;
+            }
             call('OpenURL', updateDetailUrl);
             hideUpdateDialog();
         });
@@ -2051,6 +2149,17 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             });
             window.runtime.EventsOn('tray-check-update', function () {
                 checkClientUpdate(true);
+            });
+            window.runtime.EventsOn('update-progress', function (payload) {
+                if (!payload) return;
+                if (payload.message) {
+                    setUpdateStatus(payload.message, false);
+                }
+                if (typeof payload.percent === 'number' && payload.percent >= 0) {
+                    setUpdateProgress(payload.percent);
+                } else {
+                    setUpdateProgress(null);
+                }
             });
         }
     }

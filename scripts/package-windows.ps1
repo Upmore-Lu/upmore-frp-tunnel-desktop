@@ -1,9 +1,9 @@
 # Build and package Upmore FRP Tunnel for Windows x64.
-# Usage: .\scripts\package-windows.ps1 -FrpcExe "C:\path\to\frpc.exe" [-Version "1.0.2"]
+# Usage: .\scripts\package-windows.ps1 -FrpcExe "C:\path\to\frpc.exe" [-Version "1.0.3"]
 param(
     [Parameter(Mandatory = $true)]
     [string]$FrpcExe,
-    [string]$Version = "1.0.2"
+    [string]$Version = "1.0.3"
 )
 
 $ErrorActionPreference = "Stop"

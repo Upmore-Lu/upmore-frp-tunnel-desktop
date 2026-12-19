@@ -25,6 +25,9 @@ upmore_frp_tunnel_desktop/
 ├─ tray_hook_other.go       # 非 Windows 平台托盘钩子空实现
 ├─ store.go                 # 记住登录状态（系统凭据存储 + 本地文件回落）
 ├─ types.go                 # Go、前端页面与服务端接口之间的数据结构定义
+├─ update.go                # Windows 自动更新：下载校验更新包、生成并启动 PowerShell 更新脚本
+├─ update_windows.go        # Windows 专用：隐藏窗口启动独立 PowerShell 更新进程
+├─ update_other.go          # 非 Windows 平台自动更新占位实现
 ├─ sysproc_windows.go       # Windows 专用：隐藏 frpc 控制台窗口
 ├─ sysproc_other.go         # macOS/Linux 专用：空的跨平台占位实现
 ├─ assets/
@@ -37,7 +40,7 @@ upmore_frp_tunnel_desktop/
 │  ├─ 清理本地数据.bat      # 随发布 zip 分发的本地数据清理脚本（人工确认后清理登录态/配置/缓存）
 │  └─ build-unix.sh         # macOS/Linux 构建脚本
 ├─ update_log_list/
-│  └─ update_log.json       # 客户端独立版本更新日志（当前版本 1.0.2）
+│  └─ update_log.json       # 客户端独立版本更新日志（当前版本 1.0.3）
 ├─ go.mod                   # Go 模块依赖声明
 ├─ wails.json               # Wails 项目配置
 └─ .gitignore               # 忽略构建产物等文件
@@ -55,6 +58,8 @@ upmore_frp_tunnel_desktop/
 | `tray_hook_windows.go` / `tray_hook_other.go` | Windows 下拦截托盘左键单击/双击消息（单击不弹菜单、双击显示主窗口、右键保留菜单），其它平台为空实现。 |
 | `store.go` | 登录状态保存：优先用操作系统自带凭据存储，失败时写入本机 `session.json`（权限 0600）。 |
 | `types.go` | 所有结构体与字段说明，前端 JS 按 `json` 标签读取对应字段。 |
+| `update.go` | Windows 自动更新：下载更新包到临时目录，解压校验 `UpmoreFRPTunnel.exe` 与 `frpc/frpc.exe`，确认无误后停止当前隧道并生成独立 PowerShell 更新脚本；脚本在旧进程退出后备份并替换安装目录中的程序文件，启动新版本，失败时自动回滚并恢复旧版本。 |
+| `update_windows.go` / `update_other.go` | 用 Go 的编译标签区分平台：Windows 隐藏窗口启动独立 PowerShell 更新进程，其它平台返回“仅 Windows 支持自动更新”提示，源码仍可编译。 |
 | `sysproc_windows.go` / `sysproc_other.go` | 用 Go 的编译标签区分平台，让 frpc 在 Windows 下不弹出黑色命令行窗口。 |
 
 ---
@@ -76,7 +81,7 @@ upmore_frp_tunnel_desktop/
 - 断线自动重连：运行中 frpc 意外退出且凭证仍在有效期内时自动退避重连（最多 5 次），状态徽标显示重连进度
 - 连接日志面板：实时显示 frpc 输出（自动剥离彩色控制字符），提供复制、清空与展开/收起图标按钮，悬浮显示气泡提示；启动失败时自动展开日志面板
 - 凭证到期前 5 分钟提醒并支持一键续期，续期时隧道自动重连；倒计时与进度条最后 5 分钟变为琥珀色高亮；到期后自动停止隧道并提示重新领取，底部状态栏在过期或未领取时显示「重新领取 / 领取凭证」入口
-- 启动时自动检查新版本：发现新版本弹出更新提示框，点击「前往下载」打开下载页
+- 自动检查并更新（Windows）：启动或手动检查发现新版本后弹出更新提示框，提示更新会断开当前隧道；点击「下载并更新」会直接下载新版本、校验更新包并自动停止隧道、替换程序文件、重启客户端，更新失败时自动回滚恢复旧版本；也可点击「前往网页下载」打开下载页兜底。更新只替换安装目录中的程序文件，不会清除登录状态、隧道配置与主题；程序所在目录不可写时会提示移到可写目录或前往网页下载。macOS / Linux 仅保留源码与构建脚本，暂不支持自动更新
 - 标题栏采用毛玻璃风格，品牌字标 `UPMORE FRP TUNNEL` 使用本地自托管开源字体 Audiowide（许可文件见 `frontend/dist/fonts/OFL.txt`），Logo 带悬浮动画，点击 Logo 弹出下拉菜单：账号信息、检查更新、退出登录；无更新时提示“当前已是最新版本”，发现更新时弹出更新提示框；系统托盘右键菜单同样提供「检查更新」
 - 底部状态栏右侧显示 `Cv: 版本号` 版本入口，点击打开「版本日志」弹框，内容读取客户端 `update_log_list/update_log.json`
 - 压缩包附带 `清理本地数据.bat`：输入 `Y` 确认后清理本机保存的登录凭据、会话文件与 WebView2 本地数据（隧道配置、主题与缓存）
@@ -186,13 +191,13 @@ build\bin\frpc\frpc.exe
 如果要把“下载解压即可用”的完整包发布出去，执行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -FrpcExe "C:\你的路径\frpc.exe" -Version "1.0.2"
+powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -FrpcExe "C:\你的路径\frpc.exe" -Version "1.0.3"
 ```
 
 脚本会完成构建，并把 `UpmoreFRPTunnel.exe`、`frpc/frpc.exe`、`frpc/LICENSE` 与 `清理本地数据.bat` 打包为：
 
 ```text
-dist\releases\v1.0.2\UpmoreFRPTunnel-v1.0.2-windows-x64.zip
+dist\releases\v1.0.3\UpmoreFRPTunnel-v1.0.3-windows-x64.zip
 ```
 
 把 zip 上传到下载服务器，并把公开下载地址配置到下载页面。升级时同步更新 `update_log_list/update_log.json`，服务端会读取版本文件并同步版本信息。
@@ -431,7 +436,7 @@ window.runtime.EventsOn('tunnel-state', function (state) {
 });
 ```
 
-可用事件名：`tunnel-log`、`logs-cleared`、`tunnel-state`、`tunnel-expired`、`tray-check-update`。
+可用事件名：`tunnel-log`、`logs-cleared`、`tunnel-state`、`tunnel-expired`、`tray-check-update`、`update-progress`。
 
 ### 2. 新增一个 Go 方法并调用服务端接口
 
@@ -546,15 +551,15 @@ subdomain = "demo"
 
 ## 九、版本与更新日志
 
-- 当前客户端版本：`1.0.2`，定义在 `app.go` 的 `appVersion` 常量中
-- 当前版本发布时间：`2026-12-18 07:45:09`，定义在 `app.go` 的 `appReleaseTime` 常量中
+- 当前客户端版本：`1.0.3`，定义在 `app.go` 的 `appVersion` 常量中
+- 当前版本发布时间：`2026-12-20 02:03:37`，定义在 `app.go` 的 `appReleaseTime` 常量中
 - 版本更新日志文件：`update_log_list/update_log.json`
 - 发版时需要同步更新：
   1. `app.go` 中的 `appVersion` 与 `appReleaseTime`
   2. `wails.json` 的 `info.productVersion`
   3. `update_log_list/update_log.json` 中的版本与更新说明
   4. 把新的客户端成品与 `update_log_list/update_log.json` 上传到下载服务器，服务端会自动读取版本文件并同步版本信息
-- 版本检查逻辑：客户端在启动时静默调用一次 `POST /Tool/FrpTunnel/clientVersion`，用户也可点击标题栏 Logo 下拉菜单或托盘右键菜单中的「检查更新」手动检查；只有远端版本号不同且发布时间晚于本地 `appReleaseTime` 才弹出更新提示框，按钮为「稍后再说」和「前往下载」；点击「前往下载」使用系统浏览器打开服务端返回的详情页地址（`ClientVersionData.detailUrl`）。手动检查无更新时提示当前已是最新版本。
+- 版本检查逻辑：客户端在启动时静默调用一次 `POST /Tool/FrpTunnel/clientVersion`，用户也可点击标题栏 Logo 下拉菜单或托盘右键菜单中的「检查更新」手动检查；只有远端版本号不同且发布时间晚于本地 `appReleaseTime` 才弹出更新提示框。更新提示框提示“更新会断开当前隧道，下载完成后自动重启客户端”，按钮为「前往网页下载 / 稍后再说 / 下载并更新」：点击「下载并更新」调用 `ApplyClientUpdate`，下载并解压校验更新包后停止隧道，生成独立 PowerShell 更新脚本在旧进程退出后替换安装目录程序文件并启动新版本，替换或启动失败会自动回滚并恢复旧版本；下载或校验失败时隧道保持运行，并在弹框中显示错误与重试；点击「前往网页下载」使用系统浏览器打开服务端返回的详情页地址（`ClientVersionData.detailUrl`）。手动检查无更新时提示当前已是最新版本。
 - 凭证到期机制：登录成功后自动领取 6 小时有效的凭证；点击启动隧道时如果凭证已过期会自动重新领取；运行中到期前 5 分钟显示续期提示条并支持一键续期（轮换令牌后自动重启 frpc），到期后由客户端定时器自动停止隧道并提示，底部状态栏显示「已过期」与「重新领取」入口。
 - 本客户端是独立项目、独立版本线，版本日志随客户端文件维护。
 
