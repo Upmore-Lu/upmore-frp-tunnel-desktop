@@ -1,9 +1,9 @@
 # Build and package Upmore FRP Tunnel for Windows x64.
-# Usage: .\scripts\package-windows.ps1 -FrpcExe "C:\path\to\frpc.exe" [-Version "1.0.1"]
+# Usage: .\scripts\package-windows.ps1 -FrpcExe "C:\path\to\frpc.exe" [-Version "1.0.2"]
 param(
     [Parameter(Mandatory = $true)]
     [string]$FrpcExe,
-    [string]$Version = "1.0.1"
+    [string]$Version = "1.0.2"
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,6 +53,9 @@ $stage = Join-Path (Get-Location) "build\package-stage"
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage "frpc") | Out-Null
 Copy-Item -LiteralPath "build\bin\UpmoreFRPTunnel.exe" -Destination (Join-Path $stage "UpmoreFRPTunnel.exe") -Force
+$cleanupScript = Get-ChildItem -LiteralPath (Join-Path (Get-Location) "scripts") -Filter "*.bat" | Select-Object -First 1
+if (-not $cleanupScript) { throw "cleanup batch script not found in scripts folder" }
+Copy-Item -LiteralPath $cleanupScript.FullName -Destination (Join-Path $stage $cleanupScript.Name) -Force
 Copy-Item -LiteralPath (Join-Path $frpcDir "frpc.exe") -Destination (Join-Path $stage "frpc\frpc.exe") -Force
 if (Test-Path -LiteralPath (Join-Path $frpcDir "LICENSE")) {
     Copy-Item -LiteralPath (Join-Path $frpcDir "LICENSE") -Destination (Join-Path $stage "frpc\LICENSE") -Force

@@ -34,9 +34,10 @@ upmore_frp_tunnel_desktop/
 ├─ scripts/
 │  ├─ build-windows.ps1     # Windows 构建脚本
 │  ├─ package-windows.ps1   # Windows 构建并打包 zip 到客户端项目 dist/releases/v<版本>/
+│  ├─ 清理本地数据.bat      # 随发布 zip 分发的本地数据清理脚本（人工确认后清理登录态/配置/缓存）
 │  └─ build-unix.sh         # macOS/Linux 构建脚本
 ├─ update_log_list/
-│  └─ update_log.json       # 客户端独立版本更新日志（当前版本 1.0.1）
+│  └─ update_log.json       # 客户端独立版本更新日志（当前版本 1.0.2）
 ├─ go.mod                   # Go 模块依赖声明
 ├─ wails.json               # Wails 项目配置
 └─ .gitignore               # 忽略构建产物等文件
@@ -76,8 +77,9 @@ upmore_frp_tunnel_desktop/
 - 连接日志面板：实时显示 frpc 输出（自动剥离彩色控制字符），提供复制、清空与展开/收起图标按钮，悬浮显示气泡提示；启动失败时自动展开日志面板
 - 凭证到期前 5 分钟提醒并支持一键续期，续期时隧道自动重连；倒计时与进度条最后 5 分钟变为琥珀色高亮；到期后自动停止隧道并提示重新领取，底部状态栏在过期或未领取时显示「重新领取 / 领取凭证」入口
 - 启动时自动检查新版本：发现新版本弹出更新提示框，点击「前往下载」打开下载页
-- 标题栏采用毛玻璃风格，Logo 带悬浮动画，点击 Logo 弹出下拉菜单：账号信息、检查更新、退出登录；无更新时提示“当前已是最新版本”，发现更新时弹出更新提示框；系统托盘右键菜单同样提供「检查更新」
+- 标题栏采用毛玻璃风格，品牌字标 `UPMORE FRP TUNNEL` 使用本地自托管开源字体 Audiowide（许可文件见 `frontend/dist/fonts/OFL.txt`），Logo 带悬浮动画，点击 Logo 弹出下拉菜单：账号信息、检查更新、退出登录；无更新时提示“当前已是最新版本”，发现更新时弹出更新提示框；系统托盘右键菜单同样提供「检查更新」
 - 底部状态栏右侧显示 `Cv: 版本号` 版本入口，点击打开「版本日志」弹框，内容读取客户端 `update_log_list/update_log.json`
+- 压缩包附带 `清理本地数据.bat`：输入 `Y` 确认后清理本机保存的登录凭据、会话文件与 WebView2 本地数据（隧道配置、主题与缓存）
 - 独立版本日志 `update_log_list/update_log.json`
 
 ---
@@ -184,16 +186,18 @@ build\bin\frpc\frpc.exe
 如果要把“下载解压即可用”的完整包发布出去，执行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -FrpcExe "C:\你的路径\frpc.exe" -Version "1.0.1"
+powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -FrpcExe "C:\你的路径\frpc.exe" -Version "1.0.2"
 ```
 
-脚本会完成构建，并把 `UpmoreFRPTunnel.exe`、`frpc/frpc.exe`、`frpc/LICENSE` 打包为：
+脚本会完成构建，并把 `UpmoreFRPTunnel.exe`、`frpc/frpc.exe`、`frpc/LICENSE` 与 `清理本地数据.bat` 打包为：
 
 ```text
-dist\releases\v1.0.1\UpmoreFRPTunnel-v1.0.1-windows-x64.zip
+dist\releases\v1.0.2\UpmoreFRPTunnel-v1.0.2-windows-x64.zip
 ```
 
 把 zip 上传到下载服务器，并把公开下载地址配置到下载页面。升级时同步更新 `update_log_list/update_log.json`，服务端会读取版本文件并同步版本信息。
+
+发布包内的 `清理本地数据.bat` 用于清理本机保存的客户端数据，双击运行后会先列出将清理的三项内容：Windows 凭据管理器中的登录会话 `upmore_frp_tunnel_desktop:session`、会话回落文件 `%APPDATA%\upmore_frp_tunnel_desktop\session.json`，以及 WebView2 本地数据目录 `%APPDATA%\UpmoreFRPTunnel.exe\EBWebView`（包含已保存的隧道配置、主题与网页缓存）。脚本要求输入 `Y` 并回车确认，检测到客户端正在运行时会提示先退出；清理只影响本机客户端，不影响服务端账号与凭证记录，重新打开客户端后需要重新登录。
 
 没有 Wails CLI 时也可以直接使用 Go 构建（与脚本 fallback 一致）：
 
@@ -542,8 +546,8 @@ subdomain = "demo"
 
 ## 九、版本与更新日志
 
-- 当前客户端版本：`1.0.1`，定义在 `app.go` 的 `appVersion` 常量中
-- 当前版本发布时间：`2026-12-17 23:03:38`，定义在 `app.go` 的 `appReleaseTime` 常量中
+- 当前客户端版本：`1.0.2`，定义在 `app.go` 的 `appVersion` 常量中
+- 当前版本发布时间：`2026-12-18 07:45:09`，定义在 `app.go` 的 `appReleaseTime` 常量中
 - 版本更新日志文件：`update_log_list/update_log.json`
 - 发版时需要同步更新：
   1. `app.go` 中的 `appVersion` 与 `appReleaseTime`
@@ -595,6 +599,12 @@ subdomain = "demo"
 
 - 安装 Microsoft Edge WebView2 Runtime
 - 运行 `wails doctor` 查看具体缺失项
+
+### 8. 如何清除本机保存的登录状态、隧道配置与缓存
+
+- 退出客户端后运行压缩包内的 `清理本地数据.bat`，按提示输入 `Y` 并回车确认
+- 脚本会清理 Windows 凭据管理器中的登录会话、`%APPDATA%\upmore_frp_tunnel_desktop\session.json` 与 `%APPDATA%\UpmoreFRPTunnel.exe\EBWebView`
+- 清理完成后重新打开客户端需要重新登录，已保存的隧道配置与主题会恢复默认
 
 ---
 

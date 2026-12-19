@@ -1,6 +1,27 @@
 {
   "version_explain_list": [
     {
+      "version": "1.0.2",
+      "update_time_string": "2026-12-18 15:40:00",
+      "explain_list": [
+        {
+          "type": "update",
+          "explain": "同步网页端字标字体到客户端",
+          "specify": "frontend/dist/index.html(frontend/dist/fonts): 标题栏品牌字标改为全大写UPMORE FRP TUNNEL并应用本地自托管开源字体Audiowide Regular(SIL OFL 1.1),引入字体文件与OFL许可说明,字号字重字距同步网页端风格"
+        },
+        {
+          "type": "update",
+          "explain": "FRP客户端更新弹框样式与内容对齐网页端",
+          "specify": "frontend/dist/index.html: 更新弹框宽度圆角边框阴影与遮罩及头部与内容区与底部按钮样式对齐网页端更新弹框,版本比较与发布时间与更新内容文案补充冒号并展示版本箭头图标,更新内容列表补充尾部省略号行,头部状态文案改为已有新版本"
+        },
+        {
+          "type": "add",
+          "explain": "新增本地数据清理脚本",
+          "specify": "scripts/清理本地数据.bat(scripts/package-windows.ps1,README.md): 压缩包根目录附带清理脚本,运行后展示清理项并要求输入Y确认,清理Windows凭据管理器登录会话与session.json与WebView2本地数据目录,支持检测客户端运行中并提示先退出"
+        }
+      ]
+    },
+    {
       "version": "1.0.1",
       "update_time_string": "2026-12-18 00:56:56",
       "explain_list": [

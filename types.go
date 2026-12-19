@@ -10,7 +10,7 @@ package main
 
 // AppInfo 客户端基础信息，前端启动时通过 GetAppInfo 获取。
 type AppInfo struct {
-	Version       string `json:"version"`       // 客户端版本号，例如 1.0.1，与 update_log_list/update_log.json 保持一致
+	Version       string `json:"version"`       // 客户端版本号，例如 1.0.2，与 update_log_list/update_log.json 保持一致
 	ServerAddr    string `json:"serverAddr"`    // frps 服务端地址（默认 47.109.183.75，可用环境变量覆盖）
 	ServerPort    int    `json:"serverPort"`    // frps 服务端端口（默认 60005，可用环境变量覆盖）
 	FrpcAvailable bool   `json:"frpcAvailable"` // 本地是否找到可用的 frpc 可执行文件
@@ -131,7 +131,7 @@ type UpdateExplain struct {
 // ClientVersionData 调用 /Tool/FrpTunnel/clientVersion 返回的最新客户端版本信息。
 // 数据来源与 FRP 工具的版本日志保持一致。
 type ClientVersionData struct {
-	Version          string          `json:"version"`          // 最新版本号，例如 1.0.1
+	Version          string          `json:"version"`          // 最新版本号，例如 1.0.2
 	UpdateTimeString string          `json:"updateTimeString"` // 最新版本发布时间文本
 	CreateTime       int64           `json:"createTime"`       // 最新版本发布时间（毫秒级时间戳）
 	ExplainList      []UpdateExplain `json:"explainList"`      // 更新内容说明列表
