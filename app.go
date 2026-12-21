@@ -29,7 +29,7 @@ import (
 
 // appVersion 客户端版本号。
 // 每次发版时需要与 update_log_list/update_log.json 中最新版本号保持一致。
-const appVersion = "1.0.3"
+const appVersion = "1.0.4"
 
 const (
 	// loginWindowWidth 登录页固定窗口宽度（保证登录表单占满可用宽度）。
@@ -51,7 +51,7 @@ const (
 // appReleaseTime 当前客户端版本的发布时间（本地时间 yyyy-MM-dd HH:mm:ss）。
 // 用于与服务端返回的最新版本发布时间比较，避免本地开发版本较新时被旧版本误提示更新。
 // 每次发版时需要与 update_log_list/update_log.json 中最新版本的 update_time_string 保持一致。
-const appReleaseTime = "2026-12-20 02:03:37"
+const appReleaseTime = "2026-12-22 02:50:05"
 
 // App 应用结构体，是 Wails 服务端绑定的核心对象。
 // 前端通过 window.go.main.App.<方法名> 调用本结构体的导出方法。
