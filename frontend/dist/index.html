@@ -194,20 +194,44 @@ button { cursor: pointer; }
     background: rgba(var(--accent-rgb), .08);
 }
 .brand-mark > svg:first-child { width: 100%; height: 100%; display: block; }
-.brand-ring { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.brand-ring rect {
-    fill: none;
-    stroke: url(#brandRingGradient);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-dasharray: 24 76;
-    animation: brand_ring_trace 2.6s linear infinite;
-    animation-play-state: paused;
+/* 站点Logo 沿路径扫光动画 与网页端统一 4秒循环 提亮高光仍保留半透明层次 */
+@keyframes upmore_logo_pen_travel {
+    0% { stroke-dashoffset: 0; opacity: 0; }
+    4% { opacity: 0.68; }
+    70% { stroke-dashoffset: -100; opacity: 0.68; }
+    76% { stroke-dashoffset: -100; opacity: 0; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
 }
-.brand-ring rect.tail { opacity: .3; stroke-dasharray: 0 12 22 66; }
-.brand:hover .brand-ring, .brand.is-open .brand-ring { opacity: 1; }
-.brand:hover .brand-ring rect, .brand.is-open .brand-ring rect { animation-play-state: running; }
-@keyframes brand_ring_trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes upmore_logo_arrow_light {
+    0%, 58% { opacity: 0; }
+    58.6%, 83% { opacity: 0.62; }
+    92%, 100% { opacity: 0; }
+}
+@keyframes upmore_logo_arrow_wipe {
+    0%, 58% { transform: translateX(0px); }
+    80% { transform: translateX(20px); }
+    100% { transform: translateX(20px); }
+}
+.upmore-logo-travel {
+    stroke-dasharray: 16 120;
+    stroke-dashoffset: 0;
+    opacity: 0;
+    animation: upmore_logo_pen_travel 4s linear infinite;
+}
+.upmore-logo-arrow {
+    opacity: 0;
+    animation: upmore_logo_arrow_light 4s linear infinite;
+}
+.upmore-logo-wipe {
+    animation: upmore_logo_arrow_wipe 4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .upmore-logo-travel,
+    .upmore-logo-arrow,
+    .upmore-logo-wipe {
+        animation: none;
+    }
+}
 .brand-name { position: relative; font-family: 'Audiowide', var(--font-sans); font-size: 15px; font-weight: 400; line-height: 1; letter-spacing: .04em; white-space: nowrap; }
 .brand-name::after {
     content: "";
@@ -932,10 +956,105 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     <div class="titlebar">
         <div class="brand-wrap">
             <button id="brandTrigger" class="brand" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenu" data-tip="打开账号菜单" data-tip-pos="bottom">
-            <span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%"><defs><linearGradient id="bgBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#08161a"/><stop offset="48%" stop-color="#040c10"/><stop offset="100%" stop-color="#010406"/></linearGradient><radialGradient id="bgAmbient1" cx="0.82" cy="0.16" r="0.58"><stop offset="0%" stop-color="#2fd6a0" stop-opacity="0.26"/><stop offset="55%" stop-color="#2fd6a0" stop-opacity="0.083"/><stop offset="100%" stop-color="#2fd6a0" stop-opacity="0"/></radialGradient><radialGradient id="bgAmbient2" cx="0.12" cy="0.86" r="0.55"><stop offset="0%" stop-color="#5a63d8" stop-opacity="0.18"/><stop offset="100%" stop-color="#5a63d8" stop-opacity="0"/></radialGradient><radialGradient id="bgVignette" cx="0.2" cy="0.86" r="0.68"><stop offset="0%" stop-color="#000000" stop-opacity="0.52"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/></radialGradient><pattern id="auroraDust" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><circle cx="1.4" cy="1.4" r="0.32" fill="#ffffff" fill-opacity="0.16"/><circle cx="6.2" cy="4.1" r="0.22" fill="#ffffff" fill-opacity="0.112"/><circle cx="4.4" cy="7.7" r="0.2" fill="#ffffff" fill-opacity="0.088"/></pattern><linearGradient id="topLight" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="bottomShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#000000" stop-opacity="0"/><stop offset="100%" stop-color="#000000" stop-opacity="0.32"/></linearGradient><linearGradient id="rimLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#dcfff6" stop-opacity="0.3"/><stop offset="30%" stop-color="#78e8cf" stop-opacity="0.14"/><stop offset="65%" stop-color="#000000" stop-opacity="0.35"/><stop offset="100%" stop-color="#000000" stop-opacity="0.62"/></linearGradient><clipPath id="tileClip"><rect width="100%" height="100%" rx="16"/></clipPath><linearGradient id="iconGrad" gradientUnits="userSpaceOnUse" x1="11" y1="30" x2="52" y2="21"><stop offset="0%" stop-color="#147a4e" stop-opacity="0.92"/><stop offset="24%" stop-color="#1d9462" stop-opacity="0.95"/><stop offset="48%" stop-color="#2cb279" stop-opacity="0.98"/><stop offset="72%" stop-color="#42cc92" stop-opacity="1"/><stop offset="90%" stop-color="#5be2a8" stop-opacity="1"/><stop offset="100%" stop-color="#70edb8" stop-opacity="1"/></linearGradient><linearGradient id="thickenGrad" gradientUnits="userSpaceOnUse" x1="25.5" y1="46.5" x2="38" y2="39.8"><stop offset="0%" stop-color="#fff" stop-opacity="0"/><stop offset="35%" stop-color="#fff" stop-opacity="0.35"/><stop offset="75%" stop-color="#fff" stop-opacity="1"/><stop offset="100%" stop-color="#fff" stop-opacity="1"/></linearGradient><mask id="thicken" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="url(#thickenGrad)"/></mask><filter id="heroFx" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="3" stdDeviation="2.4" flood-color="#000000" flood-opacity="0.8" result="shadow"/><feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="glowWide"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="glowTight"/><feMerge><feMergeNode in="shadow"/><feMergeNode in="glowWide"/><feMergeNode in="glowTight"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="100%" height="100%" rx="16" fill="url(#bgBase)"/><g clip-path="url(#tileClip)"><rect width="100%" height="100%" fill="url(#bgAmbient1)"/><rect width="100%" height="100%" fill="url(#bgAmbient2)"/><rect width="100%" height="100%" fill="url(#bgVignette)"/><rect width="100%" height="100%" fill="url(#auroraDust)"/><rect width="64" height="34" fill="url(#topLight)"/><rect y="28" width="64" height="36" fill="url(#bottomShade)"/></g><rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/><rect x="2.5" y="2.5" width="59" height="59" rx="13.8" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="0.9"/><g filter="url(#heroFx)"><circle cx="11" cy="29" r="4.3" fill="url(#iconGrad)"/><path d="M 11 29 C 11 41 16 46.5 25.5 46.5 C 35 46.5 39.16 37.74 44.9 29.55"
-          fill="none" stroke="url(#iconGrad)" stroke-width="8.6" stroke-linecap="butt" stroke-linejoin="round"/><path d="M 25.5 46.5 C 35 46.5 39.16 37.74 44.9 29.55"
-          fill="none" stroke="url(#iconGrad)" stroke-width="9.2" stroke-linecap="butt" stroke-linejoin="round" mask="url(#thicken)"/><path d="M 42.29 18.52 L 49.5 16.85 A 4.75 4.75 0 0 1 55.28 20.9 L 56.18 28.25 A 4.75 4.75 0 0 1 48.75 32.72 L 40.64 27.04 A 4.75 4.75 0 0 1 42.29 18.52 Z"
-          fill="url(#iconGrad)"/></g></svg><svg class="brand-ring" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="brandRingGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color: var(--accent)"/><stop offset="100%" style="stop-color: var(--blue)"/></linearGradient></defs><rect x="0.5" y="0.5" width="33" height="33" rx="10" ry="10" pathLength="100"></rect><rect class="tail" x="0.5" y="0.5" width="33" height="33" rx="10" ry="10" pathLength="100"></rect></svg></span>
+            <span class="brand-mark">
+    <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="uLogoBgBase" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0d2a31"/>
+                <stop offset="48%" stop-color="#071a20"/>
+                <stop offset="100%" stop-color="#030b0e"/>
+            </linearGradient>
+            <radialGradient id="uLogoAmb1" cx="0.82" cy="0.16" r="0.58">
+                <stop offset="0%" stop-color="#4bf2bc" stop-opacity="0.42"/>
+                <stop offset="55%" stop-color="#4bf2bc" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="#4bf2bc" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="uLogoAmb2" cx="0.12" cy="0.86" r="0.55">
+                <stop offset="0%" stop-color="#7384ff" stop-opacity="0.3"/>
+                <stop offset="100%" stop-color="#7384ff" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="uLogoVig" cx="0.2" cy="0.86" r="0.68">
+                <stop offset="0%" stop-color="#000000" stop-opacity="0.38"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+            <pattern id="uLogoDust" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+                <circle cx="1.4" cy="1.4" r="0.32" fill="#ffffff" fill-opacity="0.24"/>
+                <circle cx="6.2" cy="4.1" r="0.22" fill="#ffffff" fill-opacity="0.17"/>
+                <circle cx="4.4" cy="7.7" r="0.2" fill="#ffffff" fill-opacity="0.12"/>
+            </pattern>
+            <linearGradient id="uLogoTop" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="uLogoBottom" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#000000" stop-opacity="0"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+            </linearGradient>
+            <linearGradient id="uLogoRim" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f0fffb" stop-opacity="0.5"/>
+                <stop offset="30%" stop-color="#9bf5db" stop-opacity="0.3"/>
+                <stop offset="65%" stop-color="#000000" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
+            </linearGradient>
+            <clipPath id="uLogoClip"><rect width="64" height="64" rx="16"/></clipPath>
+            <linearGradient id="uLogoIcon" gradientUnits="userSpaceOnUse" x1="11" y1="30" x2="52" y2="21">
+                <stop offset="0%" stop-color="#1fa56f" stop-opacity="0.98"/>
+                <stop offset="24%" stop-color="#2ec089" stop-opacity="1"/>
+                <stop offset="48%" stop-color="#45d79f" stop-opacity="1"/>
+                <stop offset="72%" stop-color="#61e8b4" stop-opacity="1"/>
+                <stop offset="90%" stop-color="#82f6ca" stop-opacity="1"/>
+                <stop offset="100%" stop-color="#a6ffdf" stop-opacity="1"/>
+            </linearGradient>
+            <linearGradient id="uLogoThickenGrad" gradientUnits="userSpaceOnUse" x1="25.5" y1="46.5" x2="38" y2="39.8">
+                <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+                <stop offset="30%" stop-color="#fff" stop-opacity="0.42"/>
+                <stop offset="72%" stop-color="#fff" stop-opacity="1"/>
+                <stop offset="100%" stop-color="#fff" stop-opacity="1"/>
+            </linearGradient>
+            <mask id="uLogoThickenMask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+                <rect width="64" height="64" fill="url(#uLogoThickenGrad)"/>
+            </mask>
+            <clipPath id="uLogoTravelClip">
+                <path d="M -4.4 -4.5 L 93.8 64.3 L 59.4 113.4 L -38.8 44.6 Z"/>
+            </clipPath>
+            <mask id="uLogoArrowMask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+                <g transform="translate(44.695 29.88) rotate(-55)">
+                    <rect class="upmore-logo-wipe" x="-50" y="-20" width="50" height="40" fill="#ffffff"/>
+                </g>
+            </mask>
+            <filter id="uLogoFx" x="-50%" y="-50%" width="200%" height="200%">
+                <feDropShadow dx="0" dy="3" stdDeviation="2.4" flood-color="#000000" flood-opacity="0.6" result="shadow"/>
+                <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="glowWide"/>
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="glowTight"/>
+                <feMerge>
+                    <feMergeNode in="shadow"/>
+                    <feMergeNode in="glowWide"/>
+                    <feMergeNode in="glowTight"/>
+                    <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
+        </defs>
+        <rect width="64" height="64" rx="16" fill="url(#uLogoBgBase)"/>
+        <g clip-path="url(#uLogoClip)">
+            <rect width="64" height="64" fill="url(#uLogoAmb1)"/>
+            <rect width="64" height="64" fill="url(#uLogoAmb2)"/>
+            <rect width="64" height="64" fill="url(#uLogoVig)"/>
+            <rect width="64" height="64" fill="url(#uLogoDust)"/>
+            <rect width="64" height="34" fill="url(#uLogoTop)"/>
+            <rect y="28" width="64" height="36" fill="url(#uLogoBottom)"/>
+        </g>
+        <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="url(#uLogoRim)" stroke-width="1.2"/>
+        <rect x="2.5" y="2.5" width="59" height="59" rx="13.8" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
+        <g filter="url(#uLogoFx)">
+            <circle cx="11" cy="29" r="4.3" fill="url(#uLogoIcon)"/>
+            <path d="M 11 29 C 11 41 16 46.5 25.5 46.5 C 35 46.5 39.16 37.74 44.9 29.55" fill="none" stroke="url(#uLogoIcon)" stroke-width="8.6" stroke-linecap="butt" stroke-linejoin="round"/>
+            <path d="M 25.5 46.5 C 35 46.5 39.16 37.74 44.9 29.55" fill="none" stroke="url(#uLogoIcon)" stroke-width="9.2" stroke-linecap="butt" stroke-linejoin="round" mask="url(#uLogoThickenMask)"/>
+            <path d="M 42.29 18.52 L 49.5 16.85 A 4.75 4.75 0 0 1 55.28 20.9 L 56.18 28.25 A 4.75 4.75 0 0 1 48.75 32.72 L 40.64 27.04 A 4.75 4.75 0 0 1 42.29 18.52 Z" fill="url(#uLogoIcon)"/>
+        </g>
+        <path class="upmore-logo-travel" pathLength="100" clip-path="url(#uLogoTravelClip)" d="M 11 29 C 11 41 16 46.5 25.5 46.5 C 35 46.5 39.16 37.74 44.9 29.55" fill="none" stroke="#e8fff8" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="upmore-logo-arrow" d="M 42.29 18.52 L 49.5 16.85 A 4.75 4.75 0 0 1 55.28 20.9 L 56.18 28.25 A 4.75 4.75 0 0 1 48.75 32.72 L 40.64 27.04 A 4.75 4.75 0 0 1 42.29 18.52 Z" fill="#e8fff8" mask="url(#uLogoArrowMask)"/>
+    </svg>
+</span>
             <span class="brand-name">UPMORE FRP TUNNEL</span>
             <svg class="brand-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>

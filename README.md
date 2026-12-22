@@ -40,7 +40,7 @@ upmore_frp_tunnel_desktop/
 │  ├─ 清理本地数据.bat      # 随发布 zip 分发的本地数据清理脚本（人工确认后清理登录态/配置/缓存）
 │  └─ build-unix.sh         # macOS/Linux 构建脚本
 ├─ update_log_list/
-│  └─ update_log.json       # 客户端独立版本更新日志（当前版本 1.0.4）
+│  └─ update_log.json       # 客户端独立版本更新日志（当前版本 1.0.5）
 ├─ go.mod                   # Go 模块依赖声明
 ├─ wails.json               # Wails 项目配置
 └─ .gitignore               # 忽略构建产物等文件
@@ -191,13 +191,13 @@ build\bin\frpc\frpc.exe
 如果要把“下载解压即可用”的完整包发布出去，执行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -FrpcExe "C:\你的路径\frpc.exe" -Version "1.0.4"
+powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -FrpcExe "C:\你的路径\frpc.exe" -Version "1.0.5"
 ```
 
 脚本会完成构建，并把 `UpmoreFRPTunnel.exe`、`frpc/frpc.exe`、`frpc/LICENSE` 与 `清理本地数据.bat` 打包为：
 
 ```text
-dist\releases\v1.0.4\UpmoreFRPTunnel-v1.0.4-windows-x64.zip
+dist\releases\v1.0.5\UpmoreFRPTunnel-v1.0.5-windows-x64.zip
 ```
 
 把 zip 上传到下载服务器，并把公开下载地址配置到下载页面。升级时同步更新 `update_log_list/update_log.json`，服务端会读取版本文件并同步版本信息。
@@ -551,8 +551,8 @@ subdomain = "demo"
 
 ## 九、版本与更新日志
 
-- 当前客户端版本：`1.0.4`，定义在 `app.go` 的 `appVersion` 常量中
-- 当前版本发布时间：`2026-12-20 02:03:37`，定义在 `app.go` 的 `appReleaseTime` 常量中
+- 当前客户端版本：`1.0.5`，定义在 `app.go` 的 `appVersion` 常量中
+- 当前版本发布时间：`2026-12-22 15:14:18`，定义在 `app.go` 的 `appReleaseTime` 常量中
 - 版本更新日志文件：`update_log_list/update_log.json`
 - 发版时需要同步更新：
   1. `app.go` 中的 `appVersion` 与 `appReleaseTime`

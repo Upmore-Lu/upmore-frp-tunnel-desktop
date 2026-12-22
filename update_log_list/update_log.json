@@ -1,6 +1,17 @@
 {
   "version_explain_list": [
     {
+      "version": "1.0.5",
+      "update_time_string": "2026-12-22 15:14:18",
+      "explain_list": [
+        {
+          "type": "update",
+          "explain": "更新标题栏Logo亮度与路径扫光动画",
+          "specify": "frontend/dist/index.html: 标题栏品牌Logo提亮底座与环境光与图标渐变并减弱暗角与投影,采用沿路径扫光与箭头点亮动画,高光提亮并保持四秒循环"
+        }
+      ]
+    },
+    {
       "version": "1.0.4",
       "update_time_string": "2026-12-22 02:50:05",
       "explain_list": [
