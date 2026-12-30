@@ -9,6 +9,10 @@
 (function () {
     try {
         var saved = localStorage.getItem('upmore-theme');
+        if (saved === 'auto') {
+            document.documentElement.dataset.theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            return;
+        }
         if (saved === 'dark' || saved === 'light') {
             document.documentElement.dataset.theme = saved;
             return;
@@ -72,6 +76,15 @@
     --toast-bg: #141b27;
     --toast-shadow: 0 12px 34px rgba(0, 0, 0, .35);
     --card-shadow: 0 18px 45px rgba(0, 0, 0, .22);
+    --profile-cover-base: #0c1b21;
+    --profile-cover-mid: #0b111a;
+    --profile-cover-end: #101826;
+    --profile-cover-scrim: rgba(4, 8, 12, .74);
+    --profile-avatar-bg-a: #1d6a64;
+    --profile-avatar-bg-b: #0d2f3a;
+    --profile-avatar-fg: #e2fbf5;
+    --profile-cover-title: #f5fafc;
+    --profile-cover-sub: rgba(233, 238, 245, .72);
     --radius: 12px;
     --radius-lg: 18px;
     --font-sans: Inter, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -121,6 +134,15 @@ html[data-theme="light"] {
     --toast-bg: #ffffff;
     --toast-shadow: 0 12px 34px rgba(15, 23, 42, .16);
     --card-shadow: 0 12px 34px rgba(15, 23, 42, .07);
+    --profile-cover-base: #123039;
+    --profile-cover-mid: #122331;
+    --profile-cover-end: #182d42;
+    --profile-cover-scrim: rgba(4, 10, 15, .66);
+    --profile-avatar-bg-a: #1a625c;
+    --profile-avatar-bg-b: #0d2f3a;
+    --profile-avatar-fg: #e8fbf6;
+    --profile-cover-title: #ffffff;
+    --profile-cover-sub: rgba(255, 255, 255, .8);
 }
 * { box-sizing: border-box; }
 html, body {
@@ -137,61 +159,86 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 .app {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background:
-        radial-gradient(520px circle at 90% -10%, var(--accent-soft), transparent 55%),
-        var(--bg);
+    background: var(--bg);
 }
 
-/* 顶部栏：参考网页端毛玻璃顶栏 半透明底 + 模糊 + 底部分隔线 */
-.titlebar {
+/* 页面背景装饰 与网页端一致 */
+.ambient-grid {
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    pointer-events: none;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: linear-gradient(to bottom, #000 0, transparent 72%);
+    opacity: .34;
+}
+.ambient-glow {
+    position: fixed;
+    z-index: -2;
+    width: 520px;
+    height: 520px;
+    border-radius: 50%;
+    filter: blur(90px);
+    pointer-events: none;
+    opacity: .14;
+}
+.ambient-glow-one { top: -180px; right: 4%; background: var(--accent); }
+.ambient-glow-two { top: 560px; left: -260px; background: var(--blue); opacity: .09; }
+
+/* 顶部导航：对齐网页端 site-header 毛玻璃顶栏 */
+.site-header {
     position: relative;
-    z-index: 20;
+    z-index: 30;
     flex: none;
+    height: 76px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    background: color-mix(in srgb, var(--surface-solid) 40%, transparent);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+    box-shadow: 0 8px 24px -24px rgba(var(--mask-rgb), .4);
+    transition: border-color .2s, background .2s, box-shadow .2s;
+    --wails-draggable: drag;
+}
+.site-header button, .site-header input, .site-header a { --wails-draggable: no-drag; }
+.site-header-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--titlebar-border);
-    background: var(--titlebar-bg);
-    -webkit-backdrop-filter: blur(22px) saturate(1.15);
-    backdrop-filter: blur(22px) saturate(1.15);
-    box-shadow: var(--header-shadow);
-    --wails-draggable: drag;
+    gap: 16px;
+    width: 100%;
+    height: 100%;
+    padding-inline: 24px;
 }
-.titlebar button, .titlebar input { --wails-draggable: no-drag; }
 .brand-wrap { position: relative; }
 .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 8px 4px 4px;
-    margin-left: -4px;
-    border: 0;
-    border-radius: 11px;
-    background: transparent;
-    color: var(--text);
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -.2px;
-    transition: background .2s;
-}
-.brand:hover, .brand.is-open { background: rgba(var(--line-rgb), .045); }
-.brand-mark {
-    position: relative;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
+    gap: 11px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -.5px;
+}
+.brand-mark {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
     flex: none;
     overflow: hidden;
-    border: 1px solid rgba(var(--accent-rgb), .35);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     border-radius: 10px;
-    background: rgba(var(--accent-rgb), .08);
+    background: var(--accent-soft);
 }
 .brand-mark > svg:first-child { width: 100%; height: 100%; display: block; }
 /* 站点Logo 沿路径扫光动画 与网页端统一 4秒循环 提亮高光仍保留半透明层次 */
@@ -232,8 +279,16 @@ button { cursor: pointer; }
         animation: none;
     }
 }
-.brand-name { position: relative; font-family: 'Audiowide', var(--font-sans); font-size: 15px; font-weight: 400; line-height: 1; letter-spacing: .04em; white-space: nowrap; }
-.brand-name::after {
+.brand-text {
+    position: relative;
+    font-family: 'Audiowide', Inter, var(--font-sans);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: .04em;
+    white-space: nowrap;
+}
+.brand-text::after {
     content: "";
     position: absolute;
     left: 0;
@@ -246,128 +301,647 @@ button { cursor: pointer; }
     transform-origin: left;
     transition: transform .32s ease;
 }
-.brand:hover .brand-name::after, .brand.is-open .brand-name::after { transform: scaleX(1); }
-.brand-chevron { width: 13px; height: 13px; color: var(--text-muted); transition: transform .2s; }
-.brand.is-open .brand-chevron { transform: rotate(180deg); }
-.brand-menu {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 0;
-    z-index: 80;
+.brand:hover .brand-text::after { transform: scaleX(1); }
+/* 顶部右侧操作区：对齐网页端幽灵按钮方案 */
+.header-actions {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 238px;
-    padding: 6px;
-    border: 1px solid var(--border-strong);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: var(--shadow);
-}
-.brand-menu[hidden] { display: none !important; }
-.brand-menu-account {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 9px 11px;
-    margin-bottom: 3px;
-    border-bottom: 1px solid var(--border);
-}
-.brand-menu-account[hidden] { display: none !important; }
-.menu-avatar {
-    display: grid;
     flex: none;
+    align-items: center;
+    gap: 3px;
+}
+.header-actions-sep {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background: var(--border);
+}
+.icon-button {
+    display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: 13px;
-    font-weight: 700;
-}
-.menu-username { max-width: 170px; color: var(--text); font-size: 13px; font-weight: 600; word-break: break-all; }
-.brand-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: 100%;
-    min-height: 36px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--text-soft);
-    font-size: 13px;
-    text-align: left;
-    transition: background .16s, color .16s;
-}
-.brand-menu-item:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
-.brand-menu-item.is-danger { color: var(--danger); }
-.brand-menu-item.is-danger:hover:not(:disabled) { background: var(--danger-soft); }
-.brand-menu-item:disabled { opacity: .55; cursor: default; }
-.menu-ico { width: 15px; height: 15px; flex: none; }
-.menu-item-tail { margin-left: auto; color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; }
-.title-actions { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-muted); }
-.icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--surface);
-    color: var(--text-soft);
-    transition: border-color .2s, color .2s, background .2s;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: border-color .2s, background .2s, color .2s;
 }
-.icon-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); color: var(--text); }
-.theme-toggle svg { width: 16px; height: 16px; }
+.icon-button:hover { border-color: transparent; background: var(--surface-hover); color: var(--text); }
+.icon-button svg { width: 18px; height: 18px; }
 .theme-toggle .icon-moon { display: none; }
 html[data-theme="light"] .theme-toggle .icon-sun { display: none; }
 html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
-.user-chip {
+.user-area { position: relative; }
+.user-trigger {
     display: inline-flex;
     align-items: center;
-    padding: 5px 11px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
+    gap: 8px;
+    height: 36px;
+    padding: 0 6px 0 4px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
     color: var(--text-soft);
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color .2s, background .2s, color .2s;
 }
-
-.main {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
+.user-trigger:hover { border-color: transparent; background: var(--surface-hover); color: var(--text); }
+.user-trigger.is-guest {
+    gap: 7px;
+    padding: 0 6px 0 4px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-soft);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.user-trigger.is-guest:hover { background: var(--surface-hover); color: var(--text); }
+.guest-trigger-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--text-muted);
+    transition: color .18s;
+}
+.guest-trigger-icon svg { display: block; width: 16px; height: 16px; }
+.user-trigger.is-guest:hover .guest-trigger-icon { color: var(--accent); }
+.user-avatar {
+    width: 27px;
+    height: 27px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+.user-avatar-default {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 27px;
+    height: 27px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+    color: var(--accent);
+}
+.user-avatar-default svg { width: 74%; height: 74%; }
+.user-trigger-copy {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 20px 22px 22px;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
 }
-.main::-webkit-scrollbar { width: 6px; }
-.main::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 6px; }
+.user-trigger-copy strong {
+    max-width: 130px;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.user-trigger-copy small {
+    max-width: 130px;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
-/* 登录页 */
-.login-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
-.login-panel {
-    width: 100%;
-    padding: 26px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    box-shadow: var(--shadow);
+/* 壳层：对齐网页端 app-shell / app-main / site-nav 左右布局 */
+.app-shell {
+    position: relative;
+    --nav-reserve-left: 200px;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
 }
-.login-panel h1 { margin: 0 0 8px; font-size: 20px; }
-.login-desc { margin: 0 0 22px; color: var(--text-muted); font-size: 13px; line-height: 1.7; }
-.login-ways { display: flex; width: 100%; gap: 3px; padding: 4px; margin: 0 0 18px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg-input); }
-.login-way-btn { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .2s, color .2s; }
-.login-way-btn:hover { background: rgba(var(--line-rgb), .04); color: var(--text); }
-.login-way-btn.is-active { background: var(--surface-3); color: var(--text); cursor: default; }
-.login-way-panel[hidden] { display: none !important; }
-.code-row { display: flex; align-items: stretch; gap: 8px; }
-.code-row .input { flex: 1; min-width: 0; }
-.code-btn { flex: none; min-width: 104px; padding: 0 12px; white-space: nowrap; }
+.app-shell.is-nav-collapsed { --nav-reserve-left: 96px; }
+.app-main {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding-left: var(--nav-reserve-left);
+    transition: padding-left .22s cubic-bezier(.2, .8, .2, 1);
+}
+.page-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 22px 24px 24px;
+}
+.page-panel::-webkit-scrollbar { width: 6px; }
+.page-panel::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 6px; }
+
+/* 左侧悬浮玻璃抽屉导航：结构与样式对齐网页端 site-nav */
+.site-nav {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    z-index: 20;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 176px;
+    padding: 12px 10px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background:
+        radial-gradient(130px 80px at 22px 0, rgba(var(--accent-rgb), .16), transparent 72%),
+        linear-gradient(180deg, rgba(var(--line-rgb), .06), transparent 36%),
+        color-mix(in srgb, var(--surface-solid) 82%, transparent);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 22px 52px -28px rgba(var(--mask-rgb), .7), inset 0 1px 0 rgba(255, 255, 255, .06);
+    transition: width .22s cubic-bezier(.2, .8, .2, 1);
+}
+.site-nav-menu {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.site-nav-item-wrap { display: flex; width: 100%; }
+.site-nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.site-nav-item:hover { background: rgba(var(--line-rgb), .05); color: var(--text-soft); }
+.site-nav-item.is-active {
+    border-color: rgba(var(--accent-rgb), .22);
+    background: linear-gradient(135deg, rgba(var(--accent-rgb), .13), rgba(var(--accent-rgb), .04));
+    color: var(--text);
+    font-weight: 600;
+}
+.site-nav-ico {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+}
+.site-nav-ico svg { display: block; width: 19px; height: 19px; }
+.site-nav-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.site-nav-bottom {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    margin-top: auto;
+    padding: 10px 2px 2px;
+    border-top: 1px solid rgba(var(--line-rgb), .08);
+}
+.site-nav-bottom > .upm-tooltip-wrap { display: flex; }
+.site-nav-settings-btn,
+.site-nav-collapse-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.site-nav-settings-btn:hover,
+.site-nav-collapse-btn:hover { background: rgba(var(--line-rgb), .05); color: var(--text-soft); }
+.site-nav-settings-btn.is-active {
+    border-color: rgba(var(--accent-rgb), .22);
+    background: linear-gradient(135deg, rgba(var(--accent-rgb), .13), rgba(var(--accent-rgb), .04));
+    color: var(--text);
+}
+.site-nav-settings-btn svg,
+.site-nav-collapse-btn svg { display: block; width: 19px; height: 19px; }
+.site-nav-collapse-btn { margin-left: auto; }
+.site-nav-collapse-btn .collapse-arrow {
+    transform-origin: 12px 12px;
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+.site-nav.is-collapsed { width: 72px; padding-inline: 10px; }
+.site-nav.is-collapsed .site-nav-label { display: none; }
+.site-nav.is-collapsed .site-nav-item { justify-content: center; padding: 0; }
+.site-nav.is-collapsed .site-nav-ico { width: 22px; height: 22px; }
+.site-nav.is-collapsed .site-nav-ico svg { width: 20px; height: 20px; }
+.site-nav.is-collapsed .site-nav-bottom {
+    flex-direction: column-reverse;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 0;
+}
+.site-nav.is-collapsed .site-nav-collapse-btn { margin-left: 0; }
+.site-nav.is-collapsed .site-nav-collapse-btn .collapse-arrow { transform: rotate(180deg); }
+
+/* 登录页：对齐网页端 up-login 双栏卡片 */
+.login_box {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    justify-content: center;
+    padding: 0;
+    overflow-y: auto;
+    background: var(--surface-solid);
+    user-select: none;
+}
+.login_dialog {
+    position: relative;
+    display: grid;
+    grid-template-columns: 328px minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface-solid);
+    box-shadow: none;
+    color: var(--text);
+}
+@keyframes loginDialogIn {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.login_brand {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+    padding: 28px 28px 24px;
+    overflow: hidden;
+    background: linear-gradient(155deg, #0a2326 0%, #071417 48%, #040b0f 100%);
+    color: #f2fbf8;
+}
+.login_brand::before {
+    content: "";
+    position: absolute;
+    top: -110px;
+    right: -110px;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(79, 224, 196, .32), transparent 68%);
+    pointer-events: none;
+}
+.login_brand::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, .045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, .045) 1px, transparent 1px);
+    background-size: 34px 34px;
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 26%, #fff 10%, transparent 82%);
+    pointer-events: none;
+}
+.login_brand > * { position: relative; z-index: 1; }
+.login_brand_top { display: flex; align-items: center; gap: 10px; }
+.login_brand_logo {
+    display: block;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    box-shadow: 0 8px 20px -8px rgba(var(--mask-rgb), .65);
+}
+.login_brand_top strong { color: #f2fbf8; font-size: 15px; font-weight: 800; letter-spacing: 1.5px; }
+.login_brand_top em {
+    margin-left: auto;
+    padding: 4px 7px;
+    border: 1px solid rgba(79, 224, 196, .26);
+    border-radius: 6px;
+    background: rgba(79, 224, 196, .08);
+    color: #8bf0de;
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 8.5px;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+}
+.login_brand_copy { margin-top: auto; padding-top: 80px; }
+.login_brand_kicker {
+    color: #8bf0de;
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+}
+.login_brand_copy h2 {
+    margin: 12px 0 0;
+    color: #f2fbf8;
+    font-size: 25px;
+    font-weight: 760;
+    line-height: 1.32;
+    letter-spacing: -.7px;
+}
+.login_brand_copy h2 span { color: #8bf0de; }
+.login_brand_copy p { margin: 12px 0 0; color: rgba(224, 242, 238, .66); font-size: 12px; line-height: 1.75; }
+.login_brand_footer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 32px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, .09);
+}
+.login_brand_features { display: flex; justify-content: space-between; gap: 10px; }
+.login_brand_feature { display: flex; flex-direction: column; gap: 2px; }
+.login_brand_feature strong { color: #f2fbf8; font-size: 12.5px; font-weight: 750; white-space: nowrap; }
+.login_brand_feature span {
+    color: rgba(224, 242, 238, .5);
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: 1.1px;
+}
+.login_brand_secure {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-end;
+    gap: 6px;
+    color: rgba(224, 242, 238, .66);
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .8px;
+    white-space: nowrap;
+}
+.login_brand_secure i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #8bf0de;
+    box-shadow: 0 0 0 3px rgba(79, 224, 196, .08);
+}
+.login_pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 24px 30px 26px;
+}
+.login_pane_top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.login_pane_kicker {
+    color: var(--accent);
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+}
+.login_pane_heading { margin: 20px 0 18px; }
+.login_pane_heading h3 { margin: 0; color: var(--text); font-size: 24px; font-weight: 760; letter-spacing: -.6px; }
+.login_pane_heading p { margin: 7px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.login_form_form_box { display: flex; flex-direction: column; gap: 12px; }
+.login_way_tabs {
+    display: flex;
+    width: 100%;
+    gap: 3px;
+    margin-bottom: 3px;
+    padding: 3px;
+    border: 1px solid rgba(var(--line-rgb), .1);
+    border-radius: 11px;
+    background: var(--bg-input);
+}
+.login_way_tabs button {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.login_way_tabs button:hover { color: var(--text); }
+.login_way_tabs button.is-active {
+    background: var(--surface-solid);
+    color: var(--text);
+    box-shadow: 0 3px 10px -5px rgba(var(--mask-rgb), .35);
+    cursor: default;
+}
+.login_field_group { display: grid; gap: 12px; }
+.login_field { display: grid; gap: 6px; }
+.login_field_label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+.login_field_control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    border: 1px solid rgba(var(--line-rgb), .12);
+    border-radius: 12px;
+    background: var(--bg-input);
+    transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.login_field_control:focus-within {
+    border-color: rgba(var(--accent-rgb), .58);
+    background: var(--surface-solid);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.login_field_control:focus-within .login_field_icon { color: var(--accent); }
+.login_field_icon {
+    position: absolute;
+    left: 13px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+    pointer-events: none;
+    transition: color .18s ease;
+}
+.login_field_icon svg { width: 16px; height: 16px; }
+.login_input {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px 0 38px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.login_input::placeholder { color: var(--text-faint); opacity: .95; }
+.login_input:disabled { cursor: not-allowed; opacity: .7; }
+.login_field_control.has-action .login_input { padding-right: 42px; }
+.login_field_control.has-code { padding-right: 4px; }
+.login_field_control.has-code .login_input { padding-right: 4px; }
+.login_password_toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: color .18s ease, background .18s ease;
+}
+.login_password_toggle svg { width: 17px; height: 17px; }
+.login_password_toggle:hover { color: var(--accent); background: var(--accent-soft); }
+.login_code_button {
+    flex: none;
+    height: 32px;
+    margin-right: 5px;
+    padding: 0 11px;
+    border: 1px solid rgba(var(--accent-rgb), .26);
+    border-radius: 8px;
+    background: rgba(var(--accent-rgb), .08);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease;
+}
+.login_code_button:hover { background: rgba(var(--accent-rgb), .14); border-color: rgba(var(--accent-rgb), .44); }
+.login_code_button:disabled { opacity: .55; cursor: not-allowed; }
+.login_hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: -4px;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+.login_hint .login_hint_icon { flex: none; width: 13px; height: 13px; margin-top: 1px; }
+.login_hint.is-success { color: var(--accent); }
+.login_legal { color: var(--text-faint); font-size: 11px; line-height: 1.55; text-align: center; }
+.login_error_box {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 11px;
+    border: 1px solid rgba(var(--danger-rgb), .35);
+    border-radius: 10px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.login_error_box[hidden] { display: none !important; }
+.login_error_box .login_error_icon { flex: none; width: 14px; height: 14px; }
+.login_submit_button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    height: 44px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent) 58%, var(--accent-strong));
+    color: var(--on-accent);
+    font-size: 13.5px;
+    font-weight: 750;
+    letter-spacing: .5px;
+    cursor: pointer;
+    box-shadow: 0 14px 30px -14px rgba(var(--accent-rgb), .72);
+    transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+}
+.login_submit_button .login_submit_arrow { width: 15px; height: 15px; }
+.login_submit_button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    box-shadow: 0 18px 34px -14px rgba(var(--accent-rgb), .82);
+}
+.login_submit_button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+    transform: none;
+    filter: none;
+    box-shadow: none;
+}
+.login_form_footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+    font-size: 12px;
+}
+.login_footer_link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 600;
+    cursor: pointer;
+    transition: color .18s ease;
+}
+.login_footer_link:hover { color: var(--accent); }
+.login_footer_link.is-accent { color: var(--accent); }
 .field { display: grid; gap: 7px; margin-bottom: 14px; }
 .field-label { display: block; margin-bottom: 6px; color: var(--text-muted); font-size: 12px; font-weight: 500; }
 .input {
@@ -409,11 +983,8 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 .btn.danger { border-color: rgba(var(--danger-rgb), .35); color: var(--danger); background: transparent; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .link-btn { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; font-weight: 600; }
-.login-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-.login-note { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: 12px; line-height: 1.7; }
 
 /* 卡片与主界面 */
-#appView { display: flex; flex-direction: column; gap: 14px; }
 .card {
     display: flex;
     flex-direction: column;
@@ -561,6 +1132,20 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 .service-hint { flex: 1; min-width: 0; color: var(--text-faint); font-size: 12px; line-height: 1.55; }
 .service-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .service-actions .btn { min-width: 120px; }
+#startBtn { min-width: 150px; }
+#stopBtn {
+    min-width: 150px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    font-variant-numeric: tabular-nums;
+}
+#stopBtn.is-warning {
+    border-color: rgba(var(--amber-rgb), .38);
+    background: var(--amber-soft);
+    color: var(--amber);
+}
 
 /* 运行中内嵌在对应隧道项内的公网地址 */
 .tunnel-url {
@@ -627,31 +1212,6 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 .log-line { white-space: pre-wrap; word-break: break-all; }
 .log-clock { color: var(--text-faint); margin-right: 8px; }
 
-/* 底部状态栏：凭证剩余时间 + 版本入口 */
-.statusbar {
-    flex: none;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 0 16px;
-    border-top: 1px solid var(--statusbar-border);
-    background: var(--statusbar-bg);
-    color: var(--text-muted);
-    font-size: 12px;
-    user-select: none;
-}
-.status-cred { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cred-metric {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 2px 0;
-    outline: none;
-    cursor: default;
-}
 .ui-tooltip {
     position: fixed;
     left: -9999px;
@@ -701,50 +1261,20 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     border-top: 1px solid var(--border-strong);
     transform: translateY(5px) rotate(45deg);
 }
-.status-cred-time {
-    color: var(--accent);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: .3px;
-    font-variant-numeric: tabular-nums;
+.ui-tooltip.is-right { transform: translateX(-4px); }
+.ui-tooltip.is-right.is-visible { transform: translateX(0); }
+.ui-tooltip.is-right::after {
+    left: -5px;
+    top: var(--tip-arrow-y, 50%);
+    margin-left: 0;
+    margin-top: -4px;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 1px solid var(--border-strong);
+    border-top: 1px solid var(--border-strong);
+    transform: rotate(-45deg);
 }
-.status-cred-time.is-warning { color: var(--amber); }
-.status-cred-time.is-expired { color: var(--amber); font-family: var(--font-sans); font-size: 12px; font-weight: 650; letter-spacing: 0; }
-.cred-track { display: block; overflow: hidden; border-radius: 999px; background: rgba(var(--line-rgb), .1); }
-.status-cred-track { width: 56px; height: 3px; }
-.cred-track-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--blue)); transition: width .4s linear; }
-.cred-track-fill.is-warning { background: var(--amber); }
-.cred-reissue {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-.cred-reissue:hover { text-decoration: underline; }
-.cred-reissue:disabled { opacity: .55; cursor: default; }
-.statusbar-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
-.status-divider { flex: none; width: 1px; height: 11px; background: var(--border); }
-.version-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    cursor: pointer;
-}
-.version-link span { color: var(--text-muted); transition: color .16s; }
-.version-link b { color: var(--text-soft); font-family: var(--font-mono); font-weight: 600; transition: color .16s; }
-.version-link:hover span, .version-link:hover b { color: var(--accent); }
-
-/* 版本说明弹框：对齐网页端 VersionLog */
+/* 版本说明弹框：对齐网页端 VersionLog / UpDialog */
 .version-mask {
     position: fixed;
     inset: 0;
@@ -752,49 +1282,56 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 20px 16px;
     background: var(--mask);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
 }
 .version-mask[hidden] { display: none !important; }
 .version-dialog {
-    width: min(600px, 100%);
-    max-height: calc(100vh - 48px);
     display: flex;
     flex-direction: column;
+    width: min(800px, 100%);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 48px);
     overflow: hidden;
     border: 1px solid rgba(var(--line-rgb), .14);
     border-radius: 20px;
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    background: var(--surface-solid);
+    box-shadow: 0 30px 100px rgba(var(--mask-rgb), .5);
 }
 .version-dialog-head {
+    position: relative;
     flex: none;
+    padding: 20px 22px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-solid);
+}
+.version-dialog-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 18px 18px 14px 22px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    padding-right: 28px;
 }
-.version-dialog-title { display: grid; gap: 5px; }
+.version-dialog-title { display: grid; gap: 7px; }
 .version-dialog-title > span {
     color: var(--accent);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 10px;
     font-weight: 700;
-    letter-spacing: 1.8px;
+    letter-spacing: 2px;
 }
 .version-dialog-title > strong {
     color: var(--text);
-    font-size: 22px;
+    font-size: 25px;
     font-weight: 650;
-    letter-spacing: -.4px;
+    letter-spacing: -.6px;
 }
 .version-close {
-    flex: none;
+    position: absolute;
+    top: 20px;
+    right: 22px;
     display: grid;
     place-items: center;
     width: 30px;
@@ -808,22 +1345,59 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 }
 .version-close:hover { background: var(--surface-hover); color: var(--text); }
 .version-close svg { width: 16px; height: 16px; }
-.version-dialog-body {
+/* 头部简略/详细分段器（管理员） */
+.upm-segmented {
+    display: inline-flex;
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid rgba(var(--line-rgb), .08);
+    border-radius: 11px;
+    background: var(--bg-input);
+}
+.upm-segmented button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+}
+.upm-segmented button.active { background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.upm-segmented svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.upm-segmented.icon-only button { width: 32px; padding: 0; }
+.version-log-body {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 14px 14px 16px 20px;
+    overscroll-behavior: contain;
+    padding: 14px 12px 0 22px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--accent-rgb), .25) transparent;
 }
-.version-dialog-body::-webkit-scrollbar { width: 5px; }
-.version-dialog-body::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(var(--accent-rgb), .25); }
-.version-log-state { display: flex; align-items: center; justify-content: center; min-height: 160px; color: var(--text-faint); font-size: 12px; line-height: 1.7; text-align: center; }
-.version-timeline { display: grid; gap: 8px; padding: 2px 0; }
+.version-log-body::-webkit-scrollbar { width: 5px; }
+.version-log-body::-webkit-scrollbar-track { background: transparent; }
+.version-log-body::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(var(--accent-rgb), .25); }
+.version-log-body::-webkit-scrollbar-thumb:hover { background: rgba(var(--accent-rgb), .45); }
+.version-log-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 220px;
+    color: var(--text-faint);
+    font-size: 13px;
+}
+.version-timeline { display: grid; gap: 8px; padding: 4px 0; }
 .version-entry {
     overflow: hidden;
     border: 1px solid rgba(var(--line-rgb), .07);
     border-radius: 10px;
     background: var(--surface-hover);
-    transition: border-color .16s, background .16s;
 }
 .version-entry:hover { border-color: rgba(var(--accent-rgb), .3); }
 .version-entry.open { border-color: rgba(var(--accent-rgb), .3); background: var(--surface-3); }
@@ -843,13 +1417,18 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 .version-entry-head time {
     margin-left: auto;
     color: var(--text-muted);
-    font-family: var(--font-mono);
-    font-size: 12px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
 }
 .version-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); }
 .version-dot.current { background: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .12); }
-.version-number { color: var(--text-soft); font-family: var(--font-mono); font-size: 15px; font-weight: 600; }
-.version-number.current { color: var(--accent); }
+.version-number {
+    color: var(--text-soft);
+    font-family: Consolas, monospace;
+    font-size: 14px;
+    font-weight: 600;
+}
+.version-number.current { color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb), .28); }
 .version-expand-icon {
     flex: none;
     display: grid;
@@ -865,17 +1444,26 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     gap: 9px;
     padding: 10px 12px 14px 31px;
     border-top: 1px solid rgba(var(--line-rgb), .05);
-    background: var(--bg-soft);
+    background: var(--surface-2);
     color: var(--text-soft);
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.8;
 }
-.version-explain-line { display: flex; gap: 6px; }
-.version-explain-line strong { flex: none; font-weight: 650; }
+.version-explain-list { display: grid; gap: 10px; padding: 4px 18px 12px 54px; }
+.version-explain-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    color: var(--text-soft);
+    font-size: 13px;
+    line-height: 1.7;
+}
+.version-explain-line strong { flex: none; color: inherit; font-weight: 650; }
 .version-explain-specify {
     display: flex;
+    align-items: flex-start;
     gap: 8px;
-    margin-top: 4px;
+    margin: 5px 0 0 4px;
     padding-left: 12px;
     border-left: 1px solid rgba(var(--blue-rgb), .24);
     color: var(--text-faint);
@@ -883,6 +1471,91 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     line-height: 1.7;
 }
 .version-explain-specify span { color: var(--blue); flex: none; }
+/* 分页固定弹框底部：对齐网页端 upm-pagination */
+.version-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    width: 100%;
+    margin: 14px 0 0;
+    padding: 14px 22px 18px;
+    border-top: 1px solid var(--border);
+    color: var(--text-faint);
+    font-size: 11px;
+}
+.version-pagination[hidden] { display: none !important; }
+.upm-pagination-total { white-space: nowrap; }
+.upm-pagination-nav { display: flex; align-items: center; gap: 4px; }
+.upm-pagination-nav button {
+    display: grid;
+    place-items: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    cursor: pointer;
+}
+.upm-pagination-nav button:hover:not(:disabled) { background: rgba(var(--line-rgb), .045); color: var(--text-soft); }
+.upm-pagination-nav button.active {
+    border-color: rgba(var(--accent-rgb), .18);
+    background: rgba(var(--accent-rgb), .1);
+    color: var(--accent);
+}
+.upm-pagination-nav button:disabled { opacity: .35; cursor: not-allowed; }
+.upm-pagination-nav button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.page-ellipsis { width: 20px; color: var(--text-faint); text-align: center; }
+.upm-page-size { position: relative; display: inline-flex; align-items: center; width: 78px; flex: 0 0 78px; }
+.upm-page-size select {
+    width: 78px;
+    height: 28px;
+    padding: 0 22px 0 8px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid rgba(var(--line-rgb), .08);
+    border-radius: 8px;
+    outline: none;
+    background: var(--bg-input);
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 26px;
+}
+.upm-page-size svg {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    width: 12px;
+    height: 12px;
+    color: var(--text-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.upm-page-jump { display: flex; align-items: center; gap: 6px; }
+.upm-page-jump input {
+    width: 34px;
+    height: 28px;
+    border: 1px solid rgba(var(--line-rgb), .08);
+    border-radius: 8px;
+    outline: none;
+    background: var(--bg-input);
+    color: var(--text-soft);
+    text-align: center;
+    font-size: 11px;
+    line-height: 26px;
+}
+@media (max-width: 760px) {
+    .version-dialog-head { padding: 16px 12px 14px; }
+    .version-close { top: 16px; right: 12px; }
+    .version-dialog-header { padding-right: 40px; }
+    .version-log-body { padding: 14px 12px 0 12px; }
+    .version-pagination { justify-content: center; padding-left: 8px; padding-right: 8px; }
+    .upm-pagination-total, .upm-page-size, .upm-page-jump { display: none; }
+}
 
 .toast {
     position: fixed;
@@ -904,9 +1577,477 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.error { border-color: rgba(var(--danger-rgb), .45); color: var(--danger); }
 .warn-banner { margin-bottom: 14px; padding: 10px 14px; border: 1px solid rgba(var(--amber-rgb), .35); border-radius: var(--radius); background: var(--amber-soft); color: var(--amber); font-size: 12px; line-height: 1.6; }
-.renew-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.renew-banner[hidden] { display: none !important; }
-.renew-banner .btn.small { flex: none; }
+
+/* 我的页面：对齐网页端个人中心 profile-panel */
+.profile-shell {
+    width: min(760px, 100%);
+    margin: 0 auto;
+    padding: 8px 0 24px;
+}
+.profile-cover {
+    position: relative;
+    height: 210px;
+    margin-top: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(var(--line-rgb), .1);
+    border-radius: 22px;
+    background:
+        radial-gradient(460px 260px at 14% -10%, rgba(var(--accent-rgb), .34), transparent 68%),
+        radial-gradient(420px 260px at 92% 108%, rgba(var(--blue-rgb), .22), transparent 70%),
+        linear-gradient(135deg, var(--profile-cover-base) 0%, var(--profile-cover-mid) 46%, var(--profile-cover-end) 100%);
+}
+.profile-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(var(--line-rgb), .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--line-rgb), .045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: linear-gradient(120deg, #000, transparent 72%);
+    opacity: .8;
+    pointer-events: none;
+}
+.profile-cover::after {
+    content: "";
+    position: absolute;
+    inset: auto -10% -55% 30%;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(var(--accent-rgb), .22), transparent);
+    filter: blur(18px);
+    pointer-events: none;
+}
+.profile-cover-streak {
+    position: absolute;
+    height: 1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .75), transparent);
+    opacity: .55;
+    transform: rotate(-18deg);
+    pointer-events: none;
+}
+.profile-cover-streak.s1 { width: 170px; top: 36px; right: 12%; }
+.profile-cover-streak.s2 { width: 110px; top: 78px; left: 16%; opacity: .35; transform: rotate(-14deg); }
+.profile-cover-streak.s3 { width: 220px; bottom: 26px; right: 26%; opacity: .28; }
+.profile-cover-dot {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(var(--accent-rgb), .85);
+    box-shadow: 0 0 10px 2px rgba(var(--accent-rgb), .55);
+    pointer-events: none;
+}
+.profile-cover-dot.d1 { top: 46px; left: 42%; }
+.profile-cover-dot.d2 { top: 110px; right: 18%; width: 4px; height: 4px; opacity: .7; }
+.profile-cover-id {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 16px 20px;
+    background: linear-gradient(180deg, transparent 0, var(--profile-cover-scrim) 82%);
+}
+.profile-avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 78px;
+    height: 78px;
+    overflow: hidden;
+    border: 2px solid rgba(var(--line-rgb), .24);
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 12px 24px -12px rgba(var(--mask-rgb), .85), inset 0 1px 0 rgba(var(--line-rgb), .2);
+}
+.profile-avatar.is-default {
+    background: linear-gradient(145deg, var(--profile-avatar-bg-a) 0%, var(--profile-avatar-bg-b) 100%);
+    color: var(--profile-avatar-fg);
+}
+.profile-avatar.is-default svg { display: block; width: 34px; height: 34px; }
+.profile-id-copy {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding-bottom: 3px;
+}
+.profile-id-copy strong {
+    color: var(--profile-cover-title);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    text-shadow: 0 1px 6px rgba(var(--mask-rgb), .45);
+}
+.profile-id-copy small {
+    overflow: hidden;
+    color: var(--profile-cover-sub);
+    font-size: 12px;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.profile-account-tip {
+    margin: 10px 2px 0;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.6;
+}
+.profile-inline-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+.profile-inline-link:hover { text-decoration: underline; }
+.profile-section-title {
+    margin: 20px 2px 9px;
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 650;
+}
+.profile-section-title:first-of-type { margin-top: 18px; }
+.profile-action-list {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--surface-solid) 58%, transparent);
+}
+.profile-action-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 50px;
+    padding: 0 15px;
+    border: 0;
+    border-bottom: 1px solid rgba(var(--line-rgb), .07);
+    background: transparent;
+    color: var(--text-soft);
+    font-family: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.profile-action-row:last-child { border-bottom: 0; }
+.profile-action-row:hover { background: rgba(var(--line-rgb), .05); color: var(--text); }
+.profile-action-row.is-danger { color: var(--danger); }
+.profile-action-row.is-danger:hover { background: rgba(var(--danger-rgb), .08); color: var(--danger); }
+.profile-action-ico {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    color: var(--text-muted);
+}
+.profile-action-ico svg { display: block; width: 18px; height: 18px; }
+.profile-action-row.is-danger .profile-action-ico { color: var(--danger); }
+.profile-action-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.profile-action-arrow { flex: none; width: 14px; height: 14px; color: var(--text-faint); }
+.profile-action-hint { flex: none; color: var(--text-faint); font-size: 11px; white-space: nowrap; font-family: var(--font-mono); }
+.profile-extra-block,
+.profile-logout-block { margin-top: 12px; }
+.profile-note {
+    margin-top: 20px;
+    padding: 12px 14px;
+    border: 1px dashed rgba(var(--accent-rgb), .3);
+    border-radius: 12px;
+    background: rgba(var(--accent-rgb), .05);
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+/* 右侧设置抽屉：结构与样式对齐网页端 home-settings-drawer */
+.home-settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    background: rgba(var(--mask-rgb), .44);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .24s ease;
+}
+.home-settings-backdrop.is-open { opacity: 1; pointer-events: auto; }
+.home-settings-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 195;
+    display: flex;
+    flex-direction: column;
+    width: min(330px, 80vw);
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--border);
+    border-radius: 20px 0 0 20px;
+    background: color-mix(in srgb, var(--surface-2) 55%, var(--bg));
+    color: var(--text);
+    box-shadow: -20px 0 54px -28px rgba(var(--mask-rgb), .52);
+    transform: translateX(104%);
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+}
+.home-settings-drawer.is-open { transform: translateX(0); }
+.home-settings-page {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    animation: home_settings_page_in .24s ease;
+}
+@keyframes home_settings_page_in {
+    from { opacity: 0; transform: translateX(10px); }
+    to { opacity: 1; transform: none; }
+}
+.home-settings-body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 14px 16px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.home-settings-body::-webkit-scrollbar { width: 5px; }
+.home-settings-body::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(var(--accent-rgb), .25); }
+.home-settings-label {
+    padding: 14px 4px 7px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .02em;
+}
+.home-settings-group {
+    overflow: visible;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--surface-solid);
+}
+.home-settings-group .home-settings-row:first-child { border-radius: 14px 14px 0 0; }
+.home-settings-group .home-settings-row:last-child { border-radius: 0 0 14px 14px; }
+.home-settings-group .home-settings-row:only-child { border-radius: 14px; }
+.home-settings-group + .home-settings-group { margin-top: 10px; }
+.home-settings-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 54px;
+    padding: 9px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background .16s;
+}
+.home-settings-row + .home-settings-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 38px;
+    right: 12px;
+    height: 1px;
+    background: var(--border);
+    pointer-events: none;
+}
+.home-settings-row:hover { background: var(--surface-hover); }
+.home-settings-row.is-static { cursor: default; }
+.home-settings-row.is-static:hover { background: transparent; }
+.home-settings-row.is-danger .home-settings-copy strong { color: var(--danger); }
+.home-settings-ico {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--accent);
+}
+.home-settings-ico svg { width: 18px; height: 18px; }
+.home-settings-ico.is-blue { color: var(--blue); }
+.home-settings-ico.is-amber { color: var(--amber); }
+.home-settings-ico.is-danger { color: var(--danger); }
+.home-settings-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+.home-settings-copy strong { color: var(--text); font-size: 13px; font-weight: 600; }
+.home-settings-copy small { color: var(--text-muted); font-size: 10.5px; line-height: 1.4; }
+.home-settings-value {
+    max-width: 120px;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.home-settings-chevron { flex: none; width: 14px; height: 14px; color: var(--text-faint); }
+.home-settings-seg {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface-3);
+}
+.home-settings-seg button {
+    padding: 4px 7px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    cursor: pointer;
+    transition: background .16s, color .16s;
+}
+.home-settings-seg button.active {
+    background: var(--surface-solid);
+    color: var(--accent);
+    font-weight: 700;
+    box-shadow: 0 3px 8px -5px rgba(var(--mask-rgb), .35);
+}
+.home-settings-switch {
+    position: relative;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-3);
+    cursor: pointer;
+    transition: background .2s, border-color .2s, opacity .16s;
+}
+.home-settings-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--surface-solid);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, .22);
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+.home-settings-switch.is-on {
+    border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+    background: var(--accent);
+}
+.home-settings-switch.is-on::after { background: #fff; transform: translateX(18px); }
+.home-settings-tip {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+    color: var(--text-muted);
+    font-size: 10.5px;
+    line-height: 1.65;
+}
+/* 设置抽屉底部状态栏：对齐网页端 StatusBar 折叠态（状态点 + 版本入口） */
+.home-settings-drawer .workbench-statusbar {
+    position: relative;
+    flex: none;
+    border-top: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--text-muted);
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .2px;
+    user-select: none;
+}
+.home-settings-drawer .statusbar-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 10px 0 14px;
+}
+.home-settings-drawer .statusbar-version-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin-right: auto;
+}
+.home-settings-drawer .statusbar-conn-wrap { display: inline-flex; align-items: center; }
+.home-settings-drawer .status-dot {
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(var(--accent-rgb), .55);
+}
+.home-settings-drawer .status-dot.offline {
+    background: var(--amber);
+    box-shadow: 0 0 8px rgba(var(--amber-rgb), .45);
+}
+.home-settings-drawer .version-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    cursor: pointer;
+    transition: color .2s;
+}
+.home-settings-drawer .version-link span {
+    color: var(--text-faint);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .04em;
+}
+.home-settings-drawer .version-link b {
+    color: var(--text-soft);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+.home-settings-drawer .version-link:hover span,
+.home-settings-drawer .version-link:hover b { color: var(--accent); }
+.settings-note { color: var(--text-faint); font-size: 12px; line-height: 1.65; }
+html.motion-off .upmore-logo-travel,
+html.motion-off .upmore-logo-arrow,
+html.motion-off .upmore-logo-wipe { animation: none !important; }
+html.motion-off .home-settings-page,
+html.motion-off .login_dialog { animation: none !important; }
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+    transition-duration: .001ms !important;
+    animation-duration: .001ms !important;
+}
+@media (max-width: 760px) {
+    .home-settings-drawer { width: 78vw; max-width: 300px; }
+    .home-settings-value { display: none; }
+}
 .update-mask { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px 16px; background: rgba(var(--mask-rgb), .76); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .update-mask[hidden] { display: none !important; }
 .update-dialog { width: min(500px, 100%); max-width: calc(100vw - 32px); max-height: 80vh; display: flex; flex-direction: column; padding-bottom: 8px; border: 1px solid rgba(var(--line-rgb), .12); border-bottom-color: rgba(var(--line-rgb), .06); border-radius: 20px; background: var(--surface-solid); box-shadow: 0 30px 100px rgba(var(--mask-rgb), .55); overflow: hidden; }
@@ -943,19 +2084,34 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 @media (max-width: 560px) {
     .update-row { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
+.login_password_toggle.is-visible .eye-slash { display: none; }
+.warn-banner { margin-bottom: 0; }
 @media (max-width: 760px) {
     .tunnel-fields { grid-template-columns: 1fr; }
-    .main { padding: 16px; }
+    .page-panel { padding: 16px; }
     .service-foot { flex-wrap: wrap; }
-    .statusbar { height: auto; min-height: 32px; padding: 5px 12px; flex-wrap: wrap; }
+    .login_box { padding: 12px; }
+    .login_dialog { grid-template-columns: 1fr; width: min(400px, 100%); border-radius: 22px; }
+    .login_brand { min-height: 0; padding: 18px 20px 16px; }
+    .login_brand_footer { display: none; }
+    .login_brand_copy { padding-top: 20px; }
+    .login_brand_copy h2 { margin-top: 10px; font-size: 19px; line-height: 1.35; }
+    .login_brand_copy p { display: none; }
+    .login_pane { padding: 18px 20px 20px; }
+    .login_pane_heading { margin: 12px 0 14px; }
+    .login_pane_heading h3 { font-size: 20px; }
 }
 </style>
 </head>
 <body>
+<div class="ambient-grid" aria-hidden="true"></div>
+<div class="ambient-glow ambient-glow-one" aria-hidden="true"></div>
+<div class="ambient-glow ambient-glow-two" aria-hidden="true"></div>
 <div class="app">
-    <div class="titlebar">
+    <header class="site-header">
+        <div class="site-header-inner">
         <div class="brand-wrap">
-            <button id="brandTrigger" class="brand" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenu" data-tip="打开账号菜单" data-tip-pos="bottom">
+            <button id="brandTrigger" class="brand" type="button" aria-label="返回隧道">
             <span class="brand-mark">
     <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
         <defs>
@@ -1055,79 +2211,155 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         <path class="upmore-logo-arrow" d="M 42.29 18.52 L 49.5 16.85 A 4.75 4.75 0 0 1 55.28 20.9 L 56.18 28.25 A 4.75 4.75 0 0 1 48.75 32.72 L 40.64 27.04 A 4.75 4.75 0 0 1 42.29 18.52 Z" fill="#e8fff8" mask="url(#uLogoArrowMask)"/>
     </svg>
 </span>
-            <span class="brand-name">UPMORE FRP TUNNEL</span>
-            <svg class="brand-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="brand-text">UPMORE FRP TUNNEL</span>
             </button>
-            <div id="brandMenu" class="brand-menu" role="menu" hidden>
-                <div id="menuAccount" class="brand-menu-account" hidden>
-                    <span class="menu-avatar">U</span>
-                    <span id="menuUsername" class="menu-username">—</span>
-                </div>
-                <button id="menuCheckUpdate" class="brand-menu-item" type="button" role="menuitem">
-                    <svg class="menu-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 1 0 .6 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20 4v7h-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span id="menuCheckUpdateText">检查更新</span>
-                    <span id="menuVersion" class="menu-item-tail">v1.0.3</span>
-                </button>
-                <button id="menuLogout" class="brand-menu-item is-danger" type="button" role="menuitem" hidden>
-                    <svg class="menu-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M18 12H9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>退出登录</span>
-                </button>
-            </div>
         </div>
-        <div class="title-actions">
-            <button id="themeToggle" class="icon-btn theme-toggle" type="button" data-tip="切换到暗色主题" data-tip-pos="bottom" aria-label="切换到暗色主题">
+        <div class="header-actions">
+            <button id="themeToggle" class="icon-button theme-toggle" type="button" data-tip="切换到暗色主题" data-tip-pos="bottom" aria-label="切换到暗色主题">
                 <svg class="icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                 <svg class="icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <span id="headerUser" class="user-chip" hidden><span id="headerUserText">—</span></span>
+            <span class="header-actions-sep" aria-hidden="true"></span>
+            <div class="user-area" id="userArea">
+                <button class="user-trigger is-guest" id="userTrigger" type="button" aria-label="个人中心" data-tip="个人中心" data-tip-pos="bottom">
+                    <span id="guestTriggerIcon" class="guest-trigger-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.7-3.7 3.1-5.6 7.2-5.6s6.5 1.9 7.2 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                    <span id="userAvatar" class="user-avatar-default" role="img" aria-label="默认头像" aria-hidden="true" hidden>
+                        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="18" r="6.2" stroke="currentColor" stroke-width="2"/><path d="M10 39c1.5-8 6.3-12 14-12s12.5 4 14 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </span>
+                    <span class="user-trigger-copy">
+                        <strong id="userTriggerName">未登录</strong>
+                        <small id="userTriggerRole" hidden>已登录</small>
+                    </span>
+                </button>
+            </div>
         </div>
-    </div>
-    <div class="main">
-        <div id="loginView" class="login-wrap">
-            <div class="login-panel">
-                <h1>登录账号</h1>
-                <p class="login-desc">登录后领取 6 小时有效的隧道凭证，最多同时开启 2 条隧道，凭证到期前 5 分钟可一键续期。</p>
-                <div class="login-ways" role="tablist" aria-label="登录方式">
-                    <button id="loginWayPassword" class="login-way-btn is-active" type="button" role="tab" aria-selected="true">密码登录</button>
-                    <button id="loginWayCode" class="login-way-btn" type="button" role="tab" aria-selected="false">验证码登录</button>
+        </div>
+    </header>
+    <div id="loginView" class="login_box" role="dialog" aria-label="登录 UPMORE 账号">
+        <div class="login_dialog">
+            <aside class="login_brand">
+                <div class="login_brand_top">
+                    <img class="login_brand_logo" src="upmore-logo.svg" alt="UPMORE">
+                    <strong>UPMORE</strong>
+                    <em>FRP TUNNEL</em>
                 </div>
-                <div id="loginPasswordFields" class="login-way-panel">
-                    <div class="field">
-                        <label class="field-label" for="loginAccount">账号</label>
-                        <input id="loginAccount" class="input" type="text" autocomplete="username" placeholder="请输入登录账号 / 邮箱">
-                    </div>
-                    <div class="field">
-                        <label class="field-label" for="loginPassword">密码</label>
-                        <input id="loginPassword" class="input" type="password" autocomplete="current-password" placeholder="请输入密码">
-                    </div>
+                <div class="login_brand_copy">
+                    <span class="login_brand_kicker">SECURE ACCESS</span>
+                    <h2>把内网服务，<br><span>安全连接到公网。</span></h2>
+                    <p>登录后即可创建 FRP 隧道，把本地端口映射到 *.frp.upmore.cn，每次启动隧道自动获得 6 小时有效期。</p>
                 </div>
-                <div id="loginCodeFields" class="login-way-panel" hidden>
-                    <div class="field">
-                        <label class="field-label" for="loginEmail">邮箱</label>
-                        <input id="loginEmail" class="input" type="email" autocomplete="email" placeholder="请输入邮箱">
+                <div class="login_brand_footer">
+                    <div class="login_brand_features">
+                        <div class="login_brand_feature"><strong>内网穿透</strong><span>TUNNEL</span></div>
+                        <div class="login_brand_feature"><strong>自定义域名</strong><span>DOMAIN</span></div>
+                        <div class="login_brand_feature"><strong>个人空间</strong><span>SPACE</span></div>
                     </div>
-                    <div class="field">
-                        <label class="field-label" for="loginCode">邮箱验证码</label>
-                        <div class="code-row">
-                            <input id="loginCode" class="input mono" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="请输入验证码">
-                            <button id="sendCodeBtn" class="btn soft code-btn" type="button">获取验证码</button>
+                    <span class="login_brand_secure"><i></i>SECURE SESSION</span>
+                </div>
+            </aside>
+            <section class="login_pane">
+                <div class="login_pane_top">
+                    <span class="login_pane_kicker">SIGN IN</span>
+                </div>
+                <div class="login_pane_heading">
+                    <h3>欢迎回来</h3>
+                    <p>选择一种方式登录你的 UPMORE 账号</p>
+                </div>
+                <div class="login_form_form_box">
+                    <div class="login_way_tabs" role="tablist" aria-label="登录方式">
+                        <button id="loginWayPassword" class="is-active" type="button" role="tab" aria-selected="true">密码登录</button>
+                        <button id="loginWayCode" type="button" role="tab" aria-selected="false">邮箱验证码</button>
+                    </div>
+                    <div id="loginPasswordFields" class="login_field_group">
+                        <div class="login_field">
+                            <label class="login_field_label" for="loginAccount"><span>账号</span></label>
+                            <div class="login_field_control">
+                                <span class="login_field_icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.6-4 3.1-6 7-6s6.4 2 7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                                <input id="loginAccount" class="login_input" type="text" autocomplete="username" placeholder="账号/手机/邮箱">
+                            </div>
+                        </div>
+                        <div class="login_field">
+                            <label class="login_field_label" for="loginPassword"><span>密码</span></label>
+                            <div class="login_field_control has-action">
+                                <span class="login_field_icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                                <input id="loginPassword" class="login_input" type="password" autocomplete="current-password" placeholder="请输入密码">
+                                <button id="loginPasswordToggle" class="login_password_toggle" type="button" aria-label="显示密码" title="显示密码">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                                        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
+                                        <path class="eye-slash" d="M4 4l16 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     </div>
+                    <div id="loginCodeFields" class="login_field_group" hidden>
+                        <div class="login_field">
+                            <label class="login_field_label" for="loginEmail"><span>邮箱</span></label>
+                            <div class="login_field_control">
+                                <span class="login_field_icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4" stroke="currentColor" stroke-width="1.7"/><path d="m4.5 7 7.5 6 7.5-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                                <input id="loginEmail" class="login_input" type="email" autocomplete="email" placeholder="请输入邮箱">
+                            </div>
+                        </div>
+                        <div class="login_field">
+                            <label class="login_field_label" for="loginCode"><span>验证码</span></label>
+                            <div class="login_field_control has-code">
+                                <span class="login_field_icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.8 11.8h.01M12 11.8h.01M15.2 11.8h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+                                <input id="loginCode" class="login_input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="请输入验证码">
+                                <button id="sendCodeBtn" class="login_code_button" type="button">获取验证码</button>
+                            </div>
+                            <div id="codeSentHint" class="login_hint is-success" hidden>
+                                <svg class="login_hint_icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <span>验证码已发送，10 分钟内有效</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="loginError" class="login_error_box" hidden>
+                        <svg class="login_error_icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5v5M12 15.8v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <span id="loginErrorText"></span>
+                    </div>
+                    <button id="loginBtn" class="login_submit_button" type="button">
+                        <span id="loginBtnText">登录</span>
+                        <svg id="loginBtnArrow" class="login_submit_arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <div class="login_legal">登录状态会安全保存在系统凭据存储中，下次打开自动恢复。</div>
                 </div>
-                <div class="login-actions">
-                    <button id="loginBtn" class="btn primary" type="button">登录并领取凭证</button>
-                    <button id="registerLink" class="link-btn" type="button">还没有账号？去官网注册 →</button>
-                </div>
-                <div class="login-note">支持密码登录与邮箱验证码登录；首次使用请先在官网注册账号；登录状态会安全保存在系统凭据存储中，下次打开自动恢复。</div>
-            </div>
+            </section>
         </div>
+    </div>
 
-        <div id="appView" hidden>
-            <div id="frpcWarn" class="warn-banner" hidden>未找到 frpc 程序，请将 frpc 放到客户端目录的 frpc 子目录中后再启动隧道。</div>
-            <div id="renewNotice" class="warn-banner renew-banner" hidden>
-                <span id="renewNoticeText">凭证剩余不足 5 分钟，到期后隧道会自动停止。</span>
-                <button id="renewNowBtn" class="btn small primary" type="button">一键续期</button>
+    <div id="appShell" class="app-shell" hidden>
+        <aside id="siteNav" class="site-nav" aria-label="主导航">
+            <nav class="site-nav-menu">
+                <span class="upm-tooltip-wrap is-fit site-nav-item-wrap">
+                    <button id="navTunnel" class="site-nav-item is-active" type="button" data-nav="tunnel" data-tip="隧道" data-tip-pos="right" aria-label="隧道" aria-current="page">
+                        <span class="site-nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                        <span class="site-nav-label">隧道</span>
+                    </button>
+                </span>
+                <span class="upm-tooltip-wrap is-fit site-nav-item-wrap">
+                    <button id="navMine" class="site-nav-item" type="button" data-nav="mine" data-tip="我的" data-tip-pos="right" aria-label="我的">
+                        <span class="site-nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.6-4 3.1-6 7-6s6.4 2 7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                        <span class="site-nav-label">我的</span>
+                    </button>
+                </span>
+            </nav>
+            <div class="site-nav-bottom">
+                <span class="upm-tooltip-wrap is-fit">
+                    <button id="navSettingsBtn" class="site-nav-settings-btn" type="button" data-tip="设置" data-tip-pos="right" aria-label="设置" aria-controls="settingsDrawer" aria-expanded="false">
+                        <span class="site-nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                    </button>
+                </span>
+                <button id="navCollapseBtn" class="site-nav-collapse-btn" type="button" data-tip="收起导航" data-tip-pos="right" aria-label="收起导航" aria-expanded="true">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16" stroke="currentColor" stroke-width="1.65"/><path class="collapse-arrow" d="M15.4 9.2 12.6 12l2.8 2.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
             </div>
+        </aside>
+        <main class="app-main">
+            <div id="pageTunnel" class="page-panel">
+            <div id="frpcWarn" class="warn-banner" hidden>未找到 frpc 程序，请将 frpc 放到客户端目录的 frpc 子目录中后再启动隧道。</div>
             <div class="card service-card">
                 <div class="card-head">
                     <span class="card-title">本地服务</span>
@@ -1145,7 +2377,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                     <div class="service-hint">仅支持 HTTP / HTTPS 隧道，同账号最多 2 条；子域名 3–16 位小写字母、数字或连字符。</div>
                     <div class="service-actions">
                         <button id="startBtn" class="btn primary" type="button">启动隧道</button>
-                        <button id="stopBtn" class="btn soft" type="button" hidden>停止隧道</button>
+                        <button id="stopBtn" class="btn soft" type="button" hidden>00:00:00</button>
                     </div>
                 </div>
             </div>
@@ -1166,37 +2398,86 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                 </div>
                 <div id="logsBody" class="logs-body" hidden><div class="log-line">暂无日志</div></div>
             </div>
-        </div>
-    </div>
-    <div class="statusbar">
-        <div id="statusCred" class="status-cred" hidden>
-            <span class="cred-metric" tabindex="0" role="status" aria-label="凭证剩余时间" data-tip="凭证剩余时间，到期前 5 分钟可一键续期，过期后隧道会自动停止">
-                <span id="credRemaining" class="status-cred-time">—</span>
-                <span id="credTrack" class="cred-track status-cred-track" hidden><i id="credTrackFill" class="cred-track-fill"></i></span>
-            </span>
-            <button id="reissueBtn" class="cred-reissue" type="button" hidden>重新领取</button>
-        </div>
-        <div class="statusbar-right">
-            <i id="statusDivider" class="status-divider" hidden></i>
-            <button id="versionLink" class="version-link" type="button" data-tip="Cv = Client Version 客户端版本，点击查看版本说明"><span>Cv:</span><b id="versionText">1.0.3</b></button>
-        </div>
+            </div>
+
+            <div id="pageMine" class="page-panel profile-panel" hidden>
+                <div class="profile-shell">
+                    <div class="profile-cover">
+                        <span class="profile-cover-streak s1" aria-hidden="true"></span>
+                        <span class="profile-cover-streak s2" aria-hidden="true"></span>
+                        <span class="profile-cover-streak s3" aria-hidden="true"></span>
+                        <i class="profile-cover-dot d1" aria-hidden="true"></i>
+                        <i class="profile-cover-dot d2" aria-hidden="true"></i>
+                        <div class="profile-cover-id">
+                            <span class="profile-avatar is-default" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="18" r="6.2" stroke="currentColor" stroke-width="2"/><path d="M10 39c1.5-8 6.3-12 14-12s12.5 4 14 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+                            <div class="profile-id-copy">
+                                <strong id="mineUsername">—</strong>
+                                <small id="mineAccountLine">—</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="profile-account-tip">若需修改用户信息，请前往 <button type="button" id="mineWebsiteLink" class="profile-inline-link">UPMORE 官网</button></div>
+                    <div class="profile-section-title">账号与安全</div>
+                    <div class="profile-action-list">
+                        <button id="mineSettingsBtn" class="profile-action-row" type="button">
+                            <span class="profile-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                            <span class="profile-action-label">设置</span>
+                            <svg class="profile-action-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9.5 6.5 5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <div class="profile-section-title">客户端</div>
+                    <div class="profile-action-list">
+                        <button id="mineCheckUpdateBtn" class="profile-action-row" type="button">
+                            <span class="profile-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 1 0 .6 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20 4v7h-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                            <span class="profile-action-label">检查更新</span>
+                            <span class="profile-action-hint" id="mineVersion">—</span>
+                            <svg class="profile-action-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9.5 6.5 5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <button id="mineWebsiteBtn" class="profile-action-row" type="button">
+                            <span class="profile-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" stroke="currentColor" stroke-width="1.6"/></svg></span>
+                            <span class="profile-action-label">前往 UPMORE 官网</span>
+                            <span class="profile-action-hint">upmore.cn</span>
+                            <svg class="profile-action-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9.5 6.5 5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <div class="profile-action-list profile-logout-block">
+                        <button id="mineLogoutBtn" class="profile-action-row is-danger" type="button">
+                            <span class="profile-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                            <span class="profile-action-label">退出登录</span>
+                        </button>
+                    </div>
+                    <div class="profile-note">每次启动隧道都会获取新的 6 小时有效期并重新计时；有效期到期后隧道会自动停止，需要手动重新启动隧道。中途手动停止后再次启动，有效期同样会重新计算 6 小时。</div>
+                </div>
+            </div>
+        </main>
     </div>
 </div>
 
 <div id="versionMask" class="version-mask" hidden>
     <div class="version-dialog" role="dialog" aria-modal="true" aria-labelledby="versionDialogTitle">
         <div class="version-dialog-head">
-            <div class="version-dialog-title">
-                <span>UPMORE / UPDATE LOG</span>
-                <strong id="versionDialogTitle">版本日志</strong>
+            <div class="version-dialog-header">
+                <div class="version-dialog-title">
+                    <span>UPMORE / UPDATE LOG</span>
+                    <strong id="versionDialogTitle">版本日志</strong>
+                </div>
+                <div id="versionModeToggle" class="upm-segmented icon-only" hidden>
+                    <button id="versionSimpleBtn" class="active" type="button" data-tip="简略" data-tip-pos="bottom" aria-label="简略">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                    </button>
+                    <button id="versionDetailBtn" type="button" data-tip="详细" data-tip-pos="bottom" aria-label="详细">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v5h5M9 13h6M9 17h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                    </button>
+                </div>
             </div>
             <button id="versionClose" class="version-close" type="button" aria-label="关闭版本日志">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
-        <div id="versionLogBody" class="version-dialog-body">
+        <div id="versionLogBody" class="version-log-body">
             <div class="version-log-state">加载中…</div>
         </div>
+        <div id="versionPagination" class="version-pagination upm-pagination" hidden></div>
     </div>
 </div>
 
@@ -1238,6 +2519,49 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         </div>
     </div>
 </div>
+<div id="settingsBackdrop" class="home-settings-backdrop" aria-hidden="true"></div>
+<aside id="settingsDrawer" class="home-settings-drawer" aria-hidden="true" aria-label="设置">
+    <div class="home-settings-page">
+        <div class="home-settings-body">
+            <div class="home-settings-label">外观</div>
+            <div class="home-settings-group">
+                <div class="home-settings-row is-static">
+                    <span class="home-settings-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                    <span class="home-settings-copy"><strong>主题</strong></span>
+                    <div class="home-settings-seg" role="group" aria-label="主题">
+                        <button id="themeLightBtn" type="button">亮色</button>
+                        <button id="themeDarkBtn" type="button">暗色</button>
+                        <button id="themeAutoBtn" type="button">跟随系统</button>
+                    </div>
+                </div>
+                <div class="home-settings-row is-static">
+                    <span class="home-settings-ico is-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+                    <span class="home-settings-copy"><strong>动画效果</strong><small>界面过渡与品牌 Logo 动效</small></span>
+                    <button id="motionSwitch" class="home-settings-switch is-on" type="button" role="switch" aria-checked="true" aria-label="动画效果"></button>
+                </div>
+            </div>
+            <div class="home-settings-label">客户端</div>
+            <div class="home-settings-group">
+                <button id="settingsCheckUpdateBtn" class="home-settings-row" type="button">
+                    <span class="home-settings-ico is-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 1 0 .6 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20 4v7h-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                    <span class="home-settings-copy"><strong>检查更新</strong><small id="settingsCheckUpdateHint">检查客户端新版本</small></span>
+                    <svg class="home-settings-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+            <div class="home-settings-tip">每次启动隧道自动获取 6 小时有效期；到期后需要手动重新启动隧道。</div>
+        </div>
+    </div>
+    <footer class="workbench-statusbar">
+        <div class="statusbar-head">
+            <span class="statusbar-version-group">
+                <span class="statusbar-conn-wrap" id="drawerStatusDotWrap" data-tip="隧道未启动" data-tip-pos="top">
+                    <span id="drawerStatusDot" class="status-dot offline" aria-hidden="true"></span>
+                </span>
+                <button id="drawerVersionLink" class="version-link" type="button" data-tip="Cv = Client Version 客户端版本，点击查看版本日志" data-tip-pos="top"><span>Cv:</span><b id="drawerVersionText">1.0.5</b></button>
+            </span>
+        </div>
+    </footer>
+</aside>
 <div id="toast" class="toast"></div>
 <div id="uiTooltip" class="ui-tooltip" role="tooltip"></div>
 <script>
@@ -1246,13 +2570,18 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     var info = null;
     var loggedIn = false;
     var username = '';
+    var account = '';
+    var loginType = null;
     var tunnels = [{ localPort: 3000, subdomain: '' }];
     var tunnelStates = [{ portAvailable: null, portMessage: '', subdomainAvailable: null, subdomainReason: '', normalized: '' }];
     var credentialExpireTime = 0;
-    var CREDENTIAL_VALID_MS = 6 * 60 * 60 * 1000;
-    var EXPIRE_REMIND_SECONDS = 300;
     var TUNNEL_CONFIG_KEY = 'upmore-frp-tunnel-config';
-    var expireRemindShown = false;
+    var NAV_COLLAPSED_KEY = 'upmore-frp-nav-collapsed';
+    var THEME_PREF_KEY = 'upmore-theme';
+    var MOTION_KEY = 'upmore-motion';
+    var themePreference = 'light';
+    var themeMedia = null;
+    var motionEnabled = true;
     var tunnelState = { running: false, publicUrls: [], remainingSeconds: 0 };
     var logs = [];
     var logsCollapsed = true;
@@ -1261,15 +2590,31 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     var loginWay = 'password';
     var codeCountdownTimer = null;
     var codeCountdown = 0;
-    var updateDetailUrl = 'https://upmore.cn/workbench/tools/frp_tunnel';
+    var activePage = 'tunnel';
+    var navCollapsed = false;
+    var updateDetailUrl = 'https://upmore.cn/tools/frp_tunnel';
     var updateApplying = false;
     var updateTargetData = null;
     var versionLogLoaded = false;
+    var versionRawList = [];
+    var versionShowSpecify = false;
+    var versionExpandedVersion = null;
+    var versionCurrentPage = 1;
+    var versionPageSize = 15;
+    var VERSION_PAGE_SIZES = [15, 30, 60, 120];
+    var versionGetStep = 0;
+    var versionGetStepMsg = '';
     var tooltipTarget = null;
 
     function $(id) { return document.getElementById(id); }
     function getTheme() {
         return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    }
+    function resolveTheme(preference) {
+        if (preference === 'auto') {
+            try { return themeMedia && themeMedia.matches ? 'dark' : 'light'; } catch (error) { return 'light'; }
+        }
+        return preference === 'dark' ? 'dark' : 'light';
     }
     function applyTheme(theme) {
         var next = theme === 'light' ? 'light' : 'dark';
@@ -1280,21 +2625,62 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             button.setAttribute('data-tip', tipText);
             button.setAttribute('aria-label', tipText);
         }
+        var lightBtn = $('themeLightBtn');
+        var darkBtn = $('themeDarkBtn');
+        var autoBtn = $('themeAutoBtn');
+        if (lightBtn && darkBtn) {
+            lightBtn.classList.toggle('active', themePreference === 'light');
+            darkBtn.classList.toggle('active', themePreference === 'dark');
+            if (autoBtn) autoBtn.classList.toggle('active', themePreference === 'auto');
+            lightBtn.setAttribute('aria-pressed', themePreference === 'light' ? 'true' : 'false');
+            darkBtn.setAttribute('aria-pressed', themePreference === 'dark' ? 'true' : 'false');
+            if (autoBtn) autoBtn.setAttribute('aria-pressed', themePreference === 'auto' ? 'true' : 'false');
+        }
     }
-    function toggleTheme() {
-        var next = getTheme() === 'light' ? 'dark' : 'light';
+    function setThemeChoice(theme) {
+        var next = (theme === 'dark' || theme === 'auto') ? theme : 'light';
+        themePreference = next;
         try {
-            localStorage.setItem('upmore-theme', next);
+            localStorage.setItem(THEME_PREF_KEY, next);
         } catch (error) {
             // 存储不可用时仅本次会话生效
         }
-        applyTheme(next);
+        applyTheme(resolveTheme(next));
+    }
+    function toggleTheme() {
+        setThemeChoice(getTheme() === 'light' ? 'dark' : 'light');
     }
     function initTheme() {
         var saved = null;
-        try { saved = localStorage.getItem('upmore-theme'); } catch (error) { saved = null; }
-        // 默认亮色，用户手动切换后的选择通过 upmore-theme 持久化
-        applyTheme(saved === 'dark' ? 'dark' : 'light');
+        try { saved = localStorage.getItem(THEME_PREF_KEY); } catch (error) { saved = null; }
+        themePreference = (saved === 'dark' || saved === 'auto') ? saved : 'light';
+        if (window.matchMedia) {
+            themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+            var handleSystemThemeChange = function () {
+                if (themePreference === 'auto') applyTheme(resolveTheme('auto'));
+            };
+            if (themeMedia.addEventListener) themeMedia.addEventListener('change', handleSystemThemeChange);
+            else if (themeMedia.addListener) themeMedia.addListener(handleSystemThemeChange);
+        }
+        applyTheme(resolveTheme(themePreference));
+    }
+    function applyMotion(enabled) {
+        motionEnabled = !!enabled;
+        document.documentElement.classList.toggle('motion-off', !motionEnabled);
+        var sw = $('motionSwitch');
+        if (sw) {
+            sw.classList.toggle('is-on', motionEnabled);
+            sw.setAttribute('aria-checked', motionEnabled ? 'true' : 'false');
+        }
+    }
+    function initMotion() {
+        var saved = null;
+        try { saved = localStorage.getItem(MOTION_KEY); } catch (error) { saved = null; }
+        applyMotion(saved !== 'off');
+    }
+    function toggleMotionSetting() {
+        applyMotion(!motionEnabled);
+        try { localStorage.setItem(MOTION_KEY, motionEnabled ? 'on' : 'off'); } catch (error) { /* 存储不可用时仅本次生效 */ }
     }
     function escapeHtml(text) {
         return String(text === null || text === undefined ? '' : text)
@@ -1321,23 +2707,39 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         if (!text) { hideTooltip(); return; }
         tooltipTarget = target;
         tooltip.textContent = text;
-        tooltip.classList.remove('is-below', 'is-visible');
-        var below = target.getAttribute('data-tip-pos') === 'bottom';
+        tooltip.classList.remove('is-below', 'is-right', 'is-visible');
+        var pos = target.getAttribute('data-tip-pos') || 'top';
+        var below = pos === 'bottom';
+        var right = pos === 'right';
         if (below) tooltip.classList.add('is-below');
+        if (right) tooltip.classList.add('is-right');
         tooltip.style.left = '0px';
         tooltip.style.top = '0px';
         var tipRect = tooltip.getBoundingClientRect();
         var rect = target.getBoundingClientRect();
         var margin = 8;
-        var left = rect.left + rect.width / 2 - tipRect.width / 2;
-        left = Math.max(margin, Math.min(left, window.innerWidth - margin - tipRect.width));
-        var top = below ? rect.bottom + 10 : rect.top - tipRect.height - 10;
-        top = Math.max(margin, Math.min(top, window.innerHeight - margin - tipRect.height));
+        var left;
+        var top;
+        if (right) {
+            left = rect.right + 12;
+            if (left + tipRect.width > window.innerWidth - margin) left = rect.left - tipRect.width - 12;
+            left = Math.max(margin, left);
+            top = rect.top + rect.height / 2 - tipRect.height / 2;
+            top = Math.max(margin, Math.min(top, window.innerHeight - margin - tipRect.height));
+            var arrowY = rect.top + rect.height / 2 - top;
+            arrowY = Math.max(12, Math.min(tipRect.height - 12, arrowY));
+            tooltip.style.setProperty('--tip-arrow-y', Math.round(arrowY) + 'px');
+        } else {
+            left = rect.left + rect.width / 2 - tipRect.width / 2;
+            left = Math.max(margin, Math.min(left, window.innerWidth - margin - tipRect.width));
+            top = below ? rect.bottom + 10 : rect.top - tipRect.height - 10;
+            top = Math.max(margin, Math.min(top, window.innerHeight - margin - tipRect.height));
+            var arrowX = rect.left + rect.width / 2 - left;
+            arrowX = Math.max(14, Math.min(tipRect.width - 14, arrowX));
+            tooltip.style.setProperty('--tip-arrow-x', Math.round(arrowX) + 'px');
+        }
         tooltip.style.left = Math.round(left) + 'px';
         tooltip.style.top = Math.round(top) + 'px';
-        var arrowX = rect.left + rect.width / 2 - left;
-        arrowX = Math.max(14, Math.min(tipRect.width - 14, arrowX));
-        tooltip.style.setProperty('--tip-arrow-x', Math.round(arrowX) + 'px');
         void tooltip.offsetWidth;
         tooltip.classList.add('is-visible');
     }
@@ -1514,17 +2916,17 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         setUpdateStatus((result && result.message) || '更新准备完成，客户端即将重启…', false);
     }
     async function checkClientUpdate(manual) {
-        // 启动时静默检查一次；manual=true 表示用户主动点击“检查更新”菜单项或托盘菜单，需要给出明确反馈
-        var button = $('menuCheckUpdate');
-        var buttonText = $('menuCheckUpdateText');
-        if (manual && button && buttonText) {
-            button.disabled = true;
-            buttonText.textContent = '检查中…';
+        // 启动时静默检查一次；manual=true 表示用户主动点击设置抽屉“检查更新”或托盘菜单，需要给出明确反馈
+        var row = $('settingsCheckUpdateBtn');
+        var hint = $('settingsCheckUpdateHint');
+        if (manual && row && hint) {
+            row.disabled = true;
+            hint.textContent = '检查中…';
         }
         var result = await call('CheckClientUpdate');
-        if (manual && button && buttonText) {
-            button.disabled = false;
-            buttonText.textContent = '检查更新';
+        if (manual && row && hint) {
+            row.disabled = false;
+            hint.textContent = '检查客户端新版本';
         }
         if (result && result.success && result.data) {
             updateDetailUrl = result.data.detailUrl || updateDetailUrl;
@@ -1532,7 +2934,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                 showUpdateDialog(result.data);
                 if (manual) toast('发现新版本 v' + result.data.version);
             } else if (manual) {
-                toast('当前已是最新版本 v' + (result.data.currentVersion || '1.0.3'));
+                toast('当前已是最新版本 v' + (result.data.currentVersion || '1.0.5'));
             }
         } else if (manual) {
             toast((result && result.message) || '检查更新失败', true);
@@ -1547,24 +2949,96 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         if (type === 'remove') return '移除';
         return '更新';
     }
-    function renderVersionLog(list) {
-        var body = $('versionLogBody');
-        if (!list || !list.length) {
-            body.innerHTML = '<div class="version-log-state">暂无版本说明</div>';
+    function versionTotalPages() {
+        return Math.max(1, Math.ceil(versionRawList.length / versionPageSize));
+    }
+    function versionPageItems() {
+        var total = versionTotalPages();
+        if (total <= 5) {
+            var arr = [];
+            for (var i = 1; i <= total; i++) arr.push(i);
+            return arr;
+        }
+        return [1, 2, 3, '…', total];
+    }
+    function versionPageRows() {
+        var start = (versionCurrentPage - 1) * versionPageSize;
+        return versionRawList.slice(start, start + versionPageSize);
+    }
+    function updateVersionModeToggle() {
+        var toggle = $('versionModeToggle');
+        if (!toggle) return;
+        var isAdmin = loginType === 0;
+        toggle.hidden = !isAdmin;
+        var simpleBtn = $('versionSimpleBtn');
+        var detailBtn = $('versionDetailBtn');
+        if (simpleBtn) simpleBtn.classList.toggle('active', !versionShowSpecify);
+        if (detailBtn) detailBtn.classList.toggle('active', versionShowSpecify);
+    }
+    function renderVersionPagination() {
+        var pagination = $('versionPagination');
+        if (!pagination) return;
+        if (versionGetStep !== 2 || !versionRawList.length) {
+            pagination.hidden = true;
+            pagination.innerHTML = '';
             return;
         }
+        pagination.hidden = false;
+        var total = versionTotalPages();
+        var items = versionPageItems();
+        var navHtml = '<button type="button" data-version-page="prev" aria-label="上一页"' + (versionCurrentPage <= 1 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+        items.forEach(function (item) {
+            if (item === '…') {
+                navHtml += '<span class="page-ellipsis">…</span>';
+            } else {
+                navHtml += '<button type="button" data-version-page="' + item + '"' + (versionCurrentPage === item ? ' class="active"' : '') + '>' + item + '</button>';
+            }
+        });
+        navHtml += '<button type="button" data-version-page="next" aria-label="下一页"' + (versionCurrentPage >= total ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+        var optionsHtml = '';
+        VERSION_PAGE_SIZES.forEach(function (size) {
+            optionsHtml += '<option value="' + size + '"' + (versionPageSize === size ? ' selected' : '') + '>' + size + ' 条/页</option>';
+        });
+        pagination.innerHTML =
+            '<span class="upm-pagination-total">共 ' + versionRawList.length + ' 个版本</span>' +
+            '<div class="upm-pagination-nav">' + navHtml + '</div>' +
+            '<label class="upm-page-size"><select id="versionPageSize" aria-label="每页数量">' + optionsHtml + '</select><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></label>' +
+            '<label class="upm-page-jump">前往<input id="versionJumpPage" type="number" min="1" max="' + total + '" value="' + versionCurrentPage + '" aria-label="跳转页码">页</label>';
+    }
+    function renderVersionLogPage() {
+        var body = $('versionLogBody');
+        if (!body) return;
+        if (versionGetStep === 1) {
+            body.innerHTML = '<div class="version-log-state">' + escapeHtml(versionGetStepMsg || '加载中…') + '</div>';
+            renderVersionPagination();
+            return;
+        }
+        if (versionGetStep === 3) {
+            body.innerHTML = '<div class="version-log-state">' + escapeHtml(versionGetStepMsg || '加载版本说明失败') + '</div>';
+            renderVersionPagination();
+            return;
+        }
+        if (!versionRawList.length) {
+            body.innerHTML = '<div class="version-log-state">暂无更新日志</div>';
+            renderVersionPagination();
+            return;
+        }
+        var total = versionTotalPages();
+        if (versionCurrentPage > total) versionCurrentPage = total;
+        if (versionCurrentPage < 1) versionCurrentPage = 1;
+        var rows = versionPageRows();
         var currentVersion = (info && info.version) || '';
         var html = '<div class="version-timeline">';
-        list.forEach(function (entry, index) {
-            var isCurrent = entry.version === currentVersion;
-            var open = index === 0;
-            var items = entry.explainList || [];
+        rows.forEach(function (row) {
+            var isCurrent = row.version === currentVersion;
+            var open = versionExpandedVersion === row.version;
+            var items = row.explainList || [];
             var explainHtml = '';
             if (items.length) {
                 items.forEach(function (item) {
                     var type = item.typeExplain || versionTypeLabel(item.type);
                     explainHtml += '<div class="version-explain-item"><div class="version-explain-line"><strong>' + escapeHtml(type) + '.</strong><span>' + escapeHtml(item.explain || '') + '</span></div>';
-                    if (item.specify) {
+                    if (versionShowSpecify && item.specify && item.specify.length > 0) {
                         explainHtml += '<div class="version-explain-specify"><span>→</span>' + escapeHtml(item.specify) + '</div>';
                     }
                     explainHtml += '</div>';
@@ -1572,40 +3046,101 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             } else {
                 explainHtml = '<div class="version-explain-line"><span>暂无更新说明</span></div>';
             }
-            html += '<article class="version-entry' + (open ? ' open' : '') + '">';
-            html += '<button class="version-entry-head" type="button" aria-expanded="' + (open ? 'true' : 'false') + '">';
+            html += '<article class="version-entry' + (open ? ' open' : '') + '" data-version="' + escapeHtml(row.version || '') + '">';
+            html += '<button class="version-entry-head" type="button" data-version="' + escapeHtml(row.version || '') + '" aria-expanded="' + (open ? 'true' : 'false') + '">';
             html += '<span class="version-dot' + (isCurrent ? ' current' : '') + '"></span>';
-            html += '<strong class="version-number' + (isCurrent ? ' current' : '') + '">' + escapeHtml(entry.version || '') + '</strong>';
-            html += '<time>' + escapeHtml(entry.updateTimeString || '') + '</time>';
+            html += '<strong class="version-number' + (isCurrent ? ' current' : '') + '">' + escapeHtml(row.version || '') + '</strong>';
+            html += '<time>' + escapeHtml(row.updateTimeString || '') + '</time>';
             html += '<span class="version-expand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>';
-            html += '<div class="version-entry-body"' + (open ? '' : ' hidden') + '>' + explainHtml + '</div>';
+            if (open) {
+                html += '<div class="version-entry-body">' + explainHtml + '</div>';
+            }
             html += '</article>';
         });
         html += '</div>';
         body.innerHTML = html;
-        Array.prototype.forEach.call(body.querySelectorAll('.version-entry-head'), function (head) {
-            head.addEventListener('click', function () {
-                var entry = head.closest('.version-entry');
-                var entryBody = entry.querySelector('.version-entry-body');
-                var nextOpen = !entry.classList.contains('open');
-                entry.classList.toggle('open', nextOpen);
-                entryBody.hidden = !nextOpen;
-                head.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-            });
+        renderVersionPagination();
+    }
+    function resetVersionDialogState() {
+        versionShowSpecify = false;
+        versionExpandedVersion = null;
+        versionCurrentPage = 1;
+        versionPageSize = 15;
+        var rows = versionPageRows();
+        versionExpandedVersion = rows.length ? rows[0].version : null;
+    }
+    function scrollExpandedEntryIntoView(entry) {
+        var body = $('versionLogBody');
+        if (!body || !entry || !entry.isConnected) return;
+        var bodyRect = body.getBoundingClientRect();
+        var entryRect = entry.getBoundingClientRect();
+        var overflowBottom = entryRect.bottom - bodyRect.bottom;
+        if (overflowBottom <= 0) return;
+        var behavior = motionEnabled ? 'smooth' : 'auto';
+        if (entryRect.height >= body.clientHeight) {
+            body.scrollTo({ top: body.scrollTop + (entryRect.top - bodyRect.top), behavior: behavior });
+        } else {
+            body.scrollTo({ top: body.scrollTop + overflowBottom + 8, behavior: behavior });
+        }
+    }
+    function toggleVersionExpand(version) {
+        var isExpanding = versionExpandedVersion !== version;
+        versionExpandedVersion = isExpanding ? version : null;
+        renderVersionLogPage();
+        if (!isExpanding) return;
+        var entries = document.querySelectorAll('#versionLogBody .version-entry');
+        var target = null;
+        Array.prototype.forEach.call(entries, function (el) {
+            if (el.getAttribute('data-version') === version) target = el;
         });
+        scrollExpandedEntryIntoView(target);
+    }
+    function goVersionPage(page) {
+        var total = versionTotalPages();
+        var target = Math.min(total, Math.max(1, Number(page) || 1));
+        if (target === versionCurrentPage) return;
+        versionCurrentPage = target;
+        var rows = versionPageRows();
+        versionExpandedVersion = rows.length ? rows[0].version : null;
+        renderVersionLogPage();
+    }
+    function changeVersionPageSize(size) {
+        var next = Number(size) || 15;
+        if (VERSION_PAGE_SIZES.indexOf(next) < 0) next = 15;
+        if (next === versionPageSize) return;
+        versionPageSize = next;
+        versionCurrentPage = 1;
+        var rows = versionPageRows();
+        versionExpandedVersion = rows.length ? rows[0].version : null;
+        renderVersionLogPage();
     }
     async function openVersionDialog() {
-        setBrandMenuOpen(false);
         $('versionMask').hidden = false;
-        if (versionLogLoaded) return;
-        var body = $('versionLogBody');
-        body.innerHTML = '<div class="version-log-state">加载中…</div>';
+        versionGetStep = 1;
+        versionGetStepMsg = '加载中…';
+        resetVersionDialogState();
+        updateVersionModeToggle();
+        renderVersionLogPage();
+        if (versionLogLoaded) {
+            versionGetStep = 2;
+            var cachedRows = versionPageRows();
+            versionExpandedVersion = cachedRows.length ? cachedRows[0].version : null;
+            renderVersionLogPage();
+            return;
+        }
         var result = await call('GetVersionLog');
         if (result && result.success && result.data) {
             versionLogLoaded = true;
-            renderVersionLog(result.data.versionExplainList || []);
+            versionRawList = result.data.versionExplainList || [];
+            versionGetStep = 2;
+            var rows = versionPageRows();
+            versionExpandedVersion = rows.length ? rows[0].version : null;
+            renderVersionLogPage();
         } else {
-            body.innerHTML = '<div class="version-log-state">' + escapeHtml((result && result.message) || '加载版本说明失败') + '</div>';
+            versionGetStep = 3;
+            versionGetStepMsg = (result && result.message) || '加载版本说明失败';
+            versionRawList = [];
+            renderVersionLogPage();
         }
     }
     function closeVersionDialog() {
@@ -1656,57 +3191,143 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         syncRunningUI();
     }
     function renderCredential() {
+        var stopBtn = $('stopBtn');
+        if (!stopBtn) return;
+        var running = !!tunnelState.running;
+        if (!running) return;
         var now = Date.now();
         var remainingMs = credentialExpireTime - now;
         var remainingSeconds = Math.floor(remainingMs / 1000);
         var valid = credentialExpireTime > now;
-        var expired = credentialExpireTime > 0 && !valid;
-        var timeEl = $('credRemaining');
-        var track = $('credTrack');
-        var fill = $('credTrackFill');
-        if (valid) {
-            timeEl.textContent = formatRemaining(remainingSeconds);
-            timeEl.classList.remove('is-expired');
-            track.hidden = false;
-            fill.style.width = Math.max(0, Math.min(100, remainingMs / CREDENTIAL_VALID_MS * 100)) + '%';
-        } else if (expired) {
-            timeEl.textContent = '已过期';
-            timeEl.classList.add('is-expired');
-            track.hidden = true;
+        stopBtn.classList.toggle('is-warning', valid && remainingSeconds <= 300);
+        var countdown = valid ? formatRemaining(remainingSeconds) : '有效期已到';
+        stopBtn.textContent = countdown;
+        stopBtn.setAttribute('aria-label', valid ? ('剩余有效期 ' + countdown + '，点击停止隧道') : '隧道有效期已到，点击停止隧道');
+    }
+    function setActivePage(page) {
+        activePage = page === 'mine' ? 'mine' : 'tunnel';
+        $('pageTunnel').hidden = activePage !== 'tunnel';
+        $('pageMine').hidden = activePage !== 'mine';
+        var tunnelBtn = $('navTunnel');
+        var mineBtn = $('navMine');
+        tunnelBtn.classList.toggle('is-active', activePage === 'tunnel');
+        mineBtn.classList.toggle('is-active', activePage === 'mine');
+        if (activePage === 'tunnel') {
+            tunnelBtn.setAttribute('aria-current', 'page');
+            mineBtn.removeAttribute('aria-current');
         } else {
-            timeEl.textContent = '—';
-            timeEl.classList.remove('is-expired');
-            track.hidden = true;
+            mineBtn.setAttribute('aria-current', 'page');
+            tunnelBtn.removeAttribute('aria-current');
         }
-        var warning = valid && remainingSeconds <= EXPIRE_REMIND_SECONDS;
-        timeEl.classList.toggle('is-warning', warning);
-        fill.classList.toggle('is-warning', warning);
-        var reissueBtn = $('reissueBtn');
-        if (reissueBtn) {
-            reissueBtn.hidden = tunnelState.running || valid;
-            reissueBtn.textContent = expired ? '重新领取' : '领取凭证';
+        hideTooltip();
+    }
+    function setNavCollapsed(collapsed, persist) {
+        navCollapsed = !!collapsed;
+        $('siteNav').classList.toggle('is-collapsed', navCollapsed);
+        $('appShell').classList.toggle('is-nav-collapsed', navCollapsed);
+        var btn = $('navCollapseBtn');
+        if (btn) {
+            var label = navCollapsed ? '展开导航' : '收起导航';
+            btn.setAttribute('data-tip', label);
+            btn.setAttribute('aria-label', label);
+            btn.setAttribute('aria-expanded', navCollapsed ? 'false' : 'true');
         }
-        var notice = $('renewNotice');
-        if (notice) {
-            var showNotice = loggedIn && valid && remainingSeconds <= EXPIRE_REMIND_SECONDS;
-            notice.hidden = !showNotice;
-            if (showNotice) {
-                $('renewNoticeText').textContent = '凭证剩余不足 5 分钟，到期后隧道会自动停止。';
-                $('renewNowBtn').textContent = '一键续期';
-                if (!expireRemindShown) {
-                    expireRemindShown = true;
-                    toast('凭证剩余不足 5 分钟，可点击一键续期');
-                }
-            } else if (remainingSeconds > EXPIRE_REMIND_SECONDS) {
-                expireRemindShown = false;
-            }
+        if (persist) {
+            try { localStorage.setItem(NAV_COLLAPSED_KEY, navCollapsed ? '1' : '0'); } catch (error) { /* 存储不可用时仅本次生效 */ }
         }
+    }
+    function initNavCollapsed() {
+        var saved = '0';
+        try { saved = localStorage.getItem(NAV_COLLAPSED_KEY) || '0'; } catch (error) { saved = '0'; }
+        setNavCollapsed(saved === '1', false);
+    }
+    function updateHeaderUser() {
+        var trigger = $('userTrigger');
+        if (!trigger) return;
+        trigger.classList.toggle('is-guest', !loggedIn);
+        $('guestTriggerIcon').hidden = loggedIn;
+        $('userAvatar').hidden = !loggedIn;
+        $('userTriggerName').textContent = loggedIn ? (username || '已登录') : '未登录';
+        var roleEl = $('userTriggerRole');
+        roleEl.hidden = !loggedIn;
+        roleEl.textContent = '已登录';
+        trigger.setAttribute('data-tip', loggedIn ? '查看我的' : '请先登录');
+        $('mineUsername').textContent = loggedIn ? (username || '—') : '—';
+        $('mineAccountLine').textContent = loggedIn ? ('已登录' + (account ? ' · ' + account : '')) : '—';
+        var version = (info && info.version) || '';
+        $('mineVersion').textContent = version ? 'v' + version : '—';
+        $('drawerVersionText').textContent = version || '—';
+    }
+    function updateDrawerStatus(running) {
+        var dot = $('drawerStatusDot');
+        var wrap = $('drawerStatusDotWrap');
+        if (dot) dot.classList.toggle('offline', !running);
+        if (wrap) wrap.setAttribute('data-tip', running ? '隧道运行中' : '隧道未启动');
+    }
+    function showLoginError(message) {
+        var box = $('loginError');
+        if (!box) return;
+        if (!message) {
+            box.hidden = true;
+            $('loginErrorText').textContent = '';
+            return;
+        }
+        $('loginErrorText').textContent = message;
+        box.hidden = false;
+    }
+    function togglePasswordVisibility() {
+        var input = $('loginPassword');
+        var btn = $('loginPasswordToggle');
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.classList.toggle('is-visible', show);
+        var label = show ? '隐藏密码' : '显示密码';
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+    }
+    function openSettingsDialog() {
+        updateHeaderUser();
+        $('settingsDrawer').classList.add('is-open');
+        $('settingsBackdrop').classList.add('is-open');
+        $('settingsDrawer').setAttribute('aria-hidden', 'false');
+        $('navSettingsBtn').classList.add('is-active');
+        $('navSettingsBtn').setAttribute('aria-expanded', 'true');
+        hideTooltip();
+    }
+    function closeSettingsDialog() {
+        $('settingsDrawer').classList.remove('is-open');
+        $('settingsBackdrop').classList.remove('is-open');
+        $('settingsDrawer').setAttribute('aria-hidden', 'true');
+        $('navSettingsBtn').classList.remove('is-active');
+        $('navSettingsBtn').setAttribute('aria-expanded', 'false');
+    }
+    async function doLogout() {
+        closeSettingsDialog();
+        var result = await call('Logout');
+        if (result && !result.success) { toast(result.message || '退出失败', true); return; }
+        loggedIn = false;
+        username = '';
+        account = '';
+        loginType = null;
+        credentialExpireTime = 0;
+        tunnelState = { running: false, publicUrls: [], remainingSeconds: 0 };
+        logs = [];
+        activePage = 'tunnel';
+        showLogin();
+        toast('已退出登录');
     }
     function syncRunningUI() {
         var running = !!tunnelState.running;
         var reconnecting = !!tunnelState.reconnecting;
-        $('startBtn').hidden = running;
-        $('stopBtn').hidden = !running;
+        var startBtn = $('startBtn');
+        var stopBtn = $('stopBtn');
+        startBtn.hidden = running;
+        startBtn.disabled = false;
+        if (!running) startBtn.textContent = '启动隧道';
+        renderCredential();
+        stopBtn.hidden = !running;
+        stopBtn.disabled = false;
+        updateDrawerStatus(running);
         if (reconnecting) {
             var attempt = Number(tunnelState.reconnectAttempt) || 0;
             var maxAttempts = Number(tunnelState.reconnectMaxAttempts) || 5;
@@ -1755,36 +3376,21 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         updateCountdown();
         countdownTimer = window.setInterval(updateCountdown, 1000);
     }
-    function setBrandMenuOpen(open) {
-        $('brandMenu').hidden = !open;
-        $('brandTrigger').classList.toggle('is-open', !!open);
-        $('brandTrigger').setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
     function showLogin() {
         $('loginView').hidden = false;
-        $('appView').hidden = true;
-        $('headerUser').hidden = true;
-        $('menuAccount').hidden = true;
-        $('menuLogout').hidden = true;
-        $('statusCred').hidden = true;
-        $('statusDivider').hidden = true;
-        if ($('renewNotice')) $('renewNotice').hidden = true;
-        setBrandMenuOpen(false);
+        $('appShell').hidden = true;
+        closeSettingsDialog();
         resetCodeButton();
+        showLoginError('');
+        updateHeaderUser();
         if (countdownTimer) { window.clearInterval(countdownTimer); countdownTimer = null; }
     }
     function showApp() {
         $('loginView').hidden = true;
-        $('appView').hidden = false;
-        $('headerUser').hidden = false;
-        $('menuAccount').hidden = false;
-        $('menuLogout').hidden = false;
-        $('statusCred').hidden = false;
-        $('statusDivider').hidden = false;
-        $('headerUserText').textContent = username || '已登录';
-        $('menuUsername').textContent = username || '已登录';
-        setBrandMenuOpen(false);
-        renderCredential();
+        $('appShell').hidden = false;
+        closeSettingsDialog();
+        updateHeaderUser();
+        setActivePage(activePage);
         renderTunnels();
         renderLogs();
         setLogsCollapsed(true);
@@ -1881,6 +3487,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         $('loginWayCode').classList.toggle('is-active', isCode);
         $('loginWayPassword').setAttribute('aria-selected', isCode ? 'false' : 'true');
         $('loginWayCode').setAttribute('aria-selected', isCode ? 'true' : 'false');
+        showLoginError('');
         // 切换登录方式时把已填写的邮箱/账号互相带过去，减少重复输入
         if (isCode && !$('loginEmail').value.trim()) {
             var accountValue = $('loginAccount').value.trim();
@@ -1895,6 +3502,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         codeCountdown = 0;
         $('sendCodeBtn').disabled = false;
         $('sendCodeBtn').textContent = '获取验证码';
+        if ($('codeSentHint')) $('codeSentHint').hidden = true;
     }
     function startCodeCountdown(seconds) {
         if (codeCountdownTimer) window.clearInterval(codeCountdownTimer);
@@ -1930,62 +3538,51 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             toast((result && result.message) || '验证码发送失败', true);
             return;
         }
+        if ($('codeSentHint')) $('codeSentHint').hidden = false;
         toast((result && result.message) || '验证码已发送，请查收邮箱');
         startCodeCountdown(60);
     }
     async function doLogin() {
-        var account = '';
+        var loginAccount = '';
         var loginResult = null;
+        showLoginError('');
         if (loginWay === 'code') {
-            account = $('loginEmail').value.trim();
+            loginAccount = $('loginEmail').value.trim();
             var code = $('loginCode').value.trim();
-            if (!account || !code) { toast('请输入邮箱和验证码', true); return; }
+            if (!loginAccount || !code) { showLoginError('请输入邮箱和验证码'); return; }
             $('loginBtn').disabled = true;
-            $('loginBtn').textContent = '登录中…';
-            loginResult = await call('LoginByCode', account, code);
+            $('loginBtnText').textContent = '登录中…';
+            $('loginBtnArrow').hidden = true;
+            loginResult = await call('LoginByCode', loginAccount, code);
         } else {
-            account = $('loginAccount').value.trim();
+            loginAccount = $('loginAccount').value.trim();
             var password = $('loginPassword').value;
-            if (!account || !password) { toast('请输入账号和密码', true); return; }
+            if (!loginAccount || !password) { showLoginError('请输入账号和密码'); return; }
             $('loginBtn').disabled = true;
-            $('loginBtn').textContent = '登录中…';
-            loginResult = await call('Login', account, password);
+            $('loginBtnText').textContent = '登录中…';
+            $('loginBtnArrow').hidden = true;
+            loginResult = await call('Login', loginAccount, password);
         }
         $('loginBtn').disabled = false;
-        $('loginBtn').textContent = '登录并领取凭证';
+        $('loginBtnText').textContent = '登录';
+        $('loginBtnArrow').hidden = false;
         if (!loginResult || !loginResult.success) {
-            toast((loginResult && loginResult.message) || '登录失败', true);
+            var message = (loginResult && loginResult.message) || '登录失败';
+            showLoginError(message);
+            toast(message, true);
             return;
         }
         loggedIn = true;
-        username = (loginResult.data && (loginResult.data.username || loginResult.data.account)) || account;
-        var issueResult = await call('IssueCredential');
-        if (issueResult && issueResult.success && issueResult.data) {
-            credentialExpireTime = Number(issueResult.data.expireTime || 0);
-            expireRemindShown = false;
-        } else {
-            toast((issueResult && issueResult.message) || '领取凭证失败', true);
-        }
+        username = (loginResult.data && (loginResult.data.username || loginResult.data.account)) || loginAccount;
+        account = (loginResult.data && (loginResult.data.account || loginResult.data.username)) || loginAccount;
+        loginType = (loginResult.data && loginResult.data.loginType !== undefined && loginResult.data.loginType !== null) ? Number(loginResult.data.loginType) : null;
+        // 登录只建立登录态，凭证在用户每次手动启动隧道时再领取（有效期 6 小时）
+        credentialExpireTime = 0;
         tunnelStates = [{ portAvailable: null, portMessage: '', subdomainAvailable: null, subdomainReason: '' }].concat(tunnelStates.slice(1));
+        activePage = 'tunnel';
         showApp();
         renderTunnels();
         toast('登录成功');
-    }
-    async function refreshCurrentCredential() {
-        var result = await call('GetCurrentCredential');
-        if (result && result.success && result.data) {
-            credentialExpireTime = Number(result.data.expireTime || 0);
-            expireRemindShown = false;
-            if (result.data.tunnelList && result.data.tunnelList.length) {
-                var serverList = result.data.tunnelList.slice(0, 2);
-                tunnels = serverList.map(function (item, index) {
-                    var existing = tunnels[index] || {};
-                    return { localPort: Number(existing.localPort) || 3000, subdomain: item.subdomain || existing.subdomain || '' };
-                });
-                tunnelStates = tunnels.map(function () { return { portAvailable: null, portMessage: '', subdomainAvailable: null, subdomainReason: '' }; });
-                saveTunnelsConfig();
-            }
-        }
     }
     async function startTunnel() {
         if (!(await ensureRegisteredTunnels())) return;
@@ -2005,11 +3602,10 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         tunnelState.reconnectAttempt = 0;
         tunnelState.publicUrls = (result.data && result.data.publicUrls) || [];
         if (result.data && result.data.expireTime) credentialExpireTime = Number(result.data.expireTime);
-        expireRemindShown = false;
         saveTunnelsConfig();
         renderTunnels();
         renderCredential();
-        toast('隧道启动成功');
+        toast('隧道启动成功，有效期 6 小时');
     }
     async function stopTunnel() {
         var result = await call('StopTunnel');
@@ -2021,59 +3617,6 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         renderCredential();
         if (result && !result.success) toast(result.message || '停止失败', true);
     }
-    async function reissueCredential() {
-        var button = $('reissueBtn');
-        var originalText = button.textContent;
-        button.disabled = true;
-        button.textContent = '领取中…';
-        var result = await call('IssueCredential');
-        button.disabled = false;
-        if (!result || !result.success || !result.data) {
-            button.textContent = originalText;
-            toast((result && result.message) || '领取凭证失败', true);
-            return;
-        }
-        var expireTime = Number(result.data.expireTime || 0);
-        if (expireTime <= Date.now()) {
-            button.textContent = originalText;
-            toast('凭证已过期，请重新领取', true);
-            return;
-        }
-        credentialExpireTime = expireTime;
-        expireRemindShown = false;
-        // 新凭证生效后清空旧子域名提示，按新凭证重新校验
-        tunnelStates = tunnels.map(function () { return { portAvailable: null, portMessage: '', subdomainAvailable: null, subdomainReason: '' }; });
-        renderTunnels();
-        renderCredential();
-        toast('已领取凭证，有效期至 ' + new Date(expireTime).toLocaleTimeString('zh-CN', { hour12: false }));
-    }
-    async function renewCredential() {
-        var button = $('renewNowBtn');
-        var originalText = button ? button.textContent : '';
-        if (button) { button.disabled = true; button.textContent = '续期中…'; }
-        var result = await call('RenewCredential');
-        if (button) { button.disabled = false; button.textContent = originalText || '一键续期'; }
-        if (!result || !result.success || !result.data) {
-            setLogsCollapsed(false);
-            toast((result && result.message) || '续期失败', true);
-            return;
-        }
-        credentialExpireTime = Number(result.data.expireTime || 0);
-        expireRemindShown = false;
-        if (result.data.restarted) {
-            var current = await call('GetTunnelState');
-            if (current) {
-                tunnelState = current;
-                if (current.logs) logs = current.logs;
-                tunnelState.publicUrls = current.publicUrls || [];
-            }
-        }
-        tunnelStates = tunnels.map(function () { return { portAvailable: null, portMessage: '', subdomainAvailable: null, subdomainReason: '' }; });
-        renderTunnels();
-        renderCredential();
-        renderLogs();
-        toast('续期成功，有效期至 ' + new Date(credentialExpireTime).toLocaleTimeString('zh-CN', { hour12: false }));
-    }
     async function restoreSession() {
         if (!App) {
             toast('请在 Upmore FRP Tunnel 客户端中运行', true);
@@ -2081,10 +3624,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         }
         var infoResult = await call('GetAppInfo');
         info = infoResult || {};
-        if (info && info.version) {
-            $('menuVersion').textContent = 'v' + info.version;
-            $('versionText').textContent = info.version;
-        }
+        updateHeaderUser();
         if (info && info.frpcAvailable === false) {
             $('frpcWarn').hidden = false;
         }
@@ -2093,15 +3633,18 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         if (remembered && remembered.success && remembered.data && remembered.data.loggedIn) {
             loggedIn = true;
             username = remembered.data.username || remembered.data.account || '';
-            await refreshCurrentCredential();
+            account = remembered.data.account || '';
+            loginType = (remembered.data.loginType !== undefined && remembered.data.loginType !== null) ? Number(remembered.data.loginType) : null;
             var current = await call('GetTunnelState');
             if (current) {
                 tunnelState = current;
                 logs = current.logs || [];
+                credentialExpireTime = Number(current.expireTime || 0);
                 if (current.running) {
                     tunnelState.publicUrls = current.publicUrls || [];
                 }
             }
+            activePage = 'tunnel';
             showApp();
             return;
         }
@@ -2109,6 +3652,9 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
     }
     function bindEvents() {
         initTheme();
+        initMotion();
+        initNavCollapsed();
+        updateHeaderUser();
         document.addEventListener('mouseover', function (event) {
             var target = event.target && event.target.closest ? event.target.closest('[data-tip]') : null;
             if (target) showTooltip(target); else hideTooltip();
@@ -2129,43 +3675,92 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
         document.addEventListener('scroll', hideTooltip, true);
         window.addEventListener('resize', hideTooltip);
         $('themeToggle').addEventListener('click', toggleTheme);
-        $('brandTrigger').addEventListener('click', function (event) {
-            event.stopPropagation();
-            setBrandMenuOpen($('brandMenu').hidden);
-        });
-        document.addEventListener('click', function (event) {
-            if (event.target && event.target.closest && !event.target.closest('.brand-wrap')) {
-                setBrandMenuOpen(false);
-            }
+        $('brandTrigger').addEventListener('click', function () {
+            if (loggedIn) setActivePage('tunnel');
         });
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
-                setBrandMenuOpen(false);
                 hideUpdateDialog();
                 closeVersionDialog();
+                closeSettingsDialog();
             }
         });
-        $('menuCheckUpdate').addEventListener('click', function () {
-            setBrandMenuOpen(false);
-            checkClientUpdate(true);
-        });
-        $('versionLink').addEventListener('click', openVersionDialog);
         $('versionClose').addEventListener('click', closeVersionDialog);
         $('versionMask').addEventListener('click', function (event) {
             if (event.target === $('versionMask')) closeVersionDialog();
         });
-        $('reissueBtn').addEventListener('click', reissueCredential);
-        $('renewNowBtn').addEventListener('click', renewCredential);
+        $('versionLogBody').addEventListener('click', function (event) {
+            var head = event.target && event.target.closest ? event.target.closest('.version-entry-head') : null;
+            if (!head) return;
+            toggleVersionExpand(head.getAttribute('data-version') || '');
+        });
+        $('versionPagination').addEventListener('click', function (event) {
+            var button = event.target && event.target.closest ? event.target.closest('button[data-version-page]') : null;
+            if (!button || button.disabled) return;
+            var value = button.getAttribute('data-version-page');
+            if (value === 'prev') goVersionPage(versionCurrentPage - 1);
+            else if (value === 'next') goVersionPage(versionCurrentPage + 1);
+            else goVersionPage(Number(value));
+        });
+        $('versionPagination').addEventListener('change', function (event) {
+            if (event.target && event.target.id === 'versionPageSize') {
+                changeVersionPageSize(event.target.value);
+            }
+        });
+        $('versionPagination').addEventListener('keydown', function (event) {
+            if (event.target && event.target.id === 'versionJumpPage' && event.key === 'Enter') {
+                goVersionPage(event.target.value);
+            }
+        });
+        $('versionSimpleBtn').addEventListener('click', function () {
+            if (!versionShowSpecify) return;
+            versionShowSpecify = false;
+            updateVersionModeToggle();
+            renderVersionLogPage();
+        });
+        $('versionDetailBtn').addEventListener('click', function () {
+            if (versionShowSpecify) return;
+            versionShowSpecify = true;
+            updateVersionModeToggle();
+            renderVersionLogPage();
+        });
+        $('userTrigger').addEventListener('click', function () {
+            if (loggedIn) {
+                setActivePage('mine');
+            } else if ($('loginAccount')) {
+                $('loginAccount').focus();
+            }
+        });
+        $('navTunnel').addEventListener('click', function () { setActivePage('tunnel'); });
+        $('navMine').addEventListener('click', function () { setActivePage('mine'); });
+        $('navCollapseBtn').addEventListener('click', function () { setNavCollapsed(!navCollapsed, true); });
+        $('navSettingsBtn').addEventListener('click', openSettingsDialog);
+        $('settingsBackdrop').addEventListener('click', closeSettingsDialog);
+        $('themeLightBtn').addEventListener('click', function () { setThemeChoice('light'); });
+        $('themeDarkBtn').addEventListener('click', function () { setThemeChoice('dark'); });
+        $('themeAutoBtn').addEventListener('click', function () { setThemeChoice('auto'); });
+        $('motionSwitch').addEventListener('click', toggleMotionSetting);
+        $('settingsCheckUpdateBtn').addEventListener('click', function () { checkClientUpdate(true); });
+        $('drawerVersionLink').addEventListener('click', openVersionDialog);
+        $('mineSettingsBtn').addEventListener('click', openSettingsDialog);
+        $('mineCheckUpdateBtn').addEventListener('click', function () { checkClientUpdate(true); });
+        $('mineWebsiteBtn').addEventListener('click', function () { call('OpenURL', 'https://upmore.cn/'); });
+        $('mineWebsiteLink').addEventListener('click', function () { call('OpenURL', 'https://upmore.cn/'); });
+        $('mineLogoutBtn').addEventListener('click', doLogout);
+        $('loginPasswordToggle').addEventListener('click', togglePasswordVisibility);
+        ['loginAccount', 'loginPassword', 'loginEmail', 'loginCode'].forEach(function (id) {
+            $(id).addEventListener('input', function () { showLoginError(''); });
+        });
         $('loginWayPassword').addEventListener('click', function () { setLoginWay('password'); });
         $('loginWayCode').addEventListener('click', function () { setLoginWay('code'); });
         $('sendCodeBtn').addEventListener('click', sendLoginCode);
         $('loginBtn').addEventListener('click', doLogin);
+        $('loginAccount').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') $('loginPassword').focus();
+        });
         $('loginPassword').addEventListener('keydown', function (event) { if (event.key === 'Enter') doLogin(); });
         $('loginEmail').addEventListener('keydown', function (event) { if (event.key === 'Enter') sendLoginCode(); });
         $('loginCode').addEventListener('keydown', function (event) { if (event.key === 'Enter') doLogin(); });
-        $('registerLink').addEventListener('click', function () {
-            if (App && App.OpenURL) { App.OpenURL('https://upmore.cn/'); }
-        });
         $('updateLaterBtn').addEventListener('click', hideUpdateDialog);
         $('updateDownloadBtn').addEventListener('click', applyClientUpdate);
         $('updateFallbackBtn').addEventListener('click', function () {
@@ -2174,13 +3769,6 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
             }
             call('OpenURL', updateDetailUrl);
             hideUpdateDialog();
-        });
-        $('menuLogout').addEventListener('click', async function () {
-            setBrandMenuOpen(false);
-            var result = await call('Logout');
-            if (result && !result.success) { toast(result.message || '退出失败', true); return; }
-            loggedIn = false; username = ''; credentialExpireTime = 0; expireRemindShown = false; tunnelState = { running: false, publicUrls: [], remainingSeconds: 0 }; logs = [];
-            showLogin();
         });
         $('addTunnelBtn').addEventListener('click', function () {
             if (tunnelState.running || tunnels.length >= 2) return;
@@ -2263,7 +3851,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
                 tunnelState.publicUrls = [];
                 renderTunnels();
                 renderCredential();
-                toast(message || '凭证已过期', true);
+                toast(message || '隧道有效期已到，请手动重新启动隧道', true);
             });
             window.runtime.EventsOn('tunnel-reconnect-failed', function (message) {
                 setLogsCollapsed(false);

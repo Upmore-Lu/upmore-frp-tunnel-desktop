@@ -29,38 +29,38 @@ import (
 
 // appVersion 客户端版本号。
 // 每次发版时需要与 update_log_list/update_log.json 中最新版本号保持一致。
-const appVersion = "1.0.5"
+const appVersion = "1.0.6"
 
 const (
-	// loginWindowWidth 登录页固定窗口宽度（保证登录表单占满可用宽度）。
-	loginWindowWidth = 480
+	// loginWindowWidth 登录页默认窗口宽度（与主界面同宽，登录卡片满屏铺满）。
+	loginWindowWidth = 900
 	// loginWindowHeight 登录页默认窗口高度。
-	loginWindowHeight = 680
+	loginWindowHeight = 720
 	// loginWindowMinHeight 登录页最小窗口高度。
-	loginWindowMinHeight = 560
+	loginWindowMinHeight = 640
 	// mainWindowWidth 主界面默认窗口宽度。
 	mainWindowWidth = 900
 	// mainWindowHeight 主界面默认窗口高度。
-	mainWindowHeight = 640
+	mainWindowHeight = 720
 	// mainWindowMinWidth 主界面最小窗口宽度。
-	mainWindowMinWidth = 760
+	mainWindowMinWidth = 840
 	// mainWindowMinHeight 主界面最小窗口高度。
-	mainWindowMinHeight = 540
+	mainWindowMinHeight = 640
 )
 
 // appReleaseTime 当前客户端版本的发布时间（本地时间 yyyy-MM-dd HH:mm:ss）。
 // 用于与服务端返回的最新版本发布时间比较，避免本地开发版本较新时被旧版本误提示更新。
 // 每次发版时需要与 update_log_list/update_log.json 中最新版本的 update_time_string 保持一致。
-const appReleaseTime = "2026-12-22 15:14:18"
+const appReleaseTime = "2026-12-30 13:17:25"
 
 // App 应用结构体，是 Wails 服务端绑定的核心对象。
 // 前端通过 window.go.main.App.<方法名> 调用本结构体的导出方法。
 type App struct {
-	ctx         context.Context // Wails 运行时上下文，用于窗口、剪贴板、事件、退出等系统能力
-	mu          sync.Mutex      // 保护本结构体共享字段的互斥锁
-	session     SessionData     // 当前登录会话（包含 access_token、账号、显示名、身份类型）
-	loggedIn    bool            // 当前是否处于已登录状态
-	credential  *CredentialData // 当前内存中的凭证；nil 表示尚未领取或已清理，Token 不落盘
+	ctx              context.Context // Wails 运行时上下文，用于窗口、剪贴板、事件、退出等系统能力
+	mu               sync.Mutex      // 保护本结构体共享字段的互斥锁
+	session          SessionData     // 当前登录会话（包含 access_token、账号、显示名、身份类型）
+	loggedIn         bool            // 当前是否处于已登录状态
+	credential       *CredentialData // 当前内存中的凭证；nil 表示尚未领取或已清理，Token 不落盘
 	running          bool            // frpc 隧道当前是否处于运行/重连流程中
 	tunnelReady      bool            // frpc 是否已完成登录与代理启动；启动阶段退出由启动流程处理而不触发自动重连
 	reconnecting     bool            // 是否正在自动重连
@@ -103,9 +103,11 @@ func (a *App) startup(ctx context.Context) {
 		a.loggedIn = true
 	}
 
-	// 2-1. 已恢复登录态时直接切到主界面窗口宽度，未登录保持登录页固定宽度
+	// 2-1. 已恢复登录态时切到主界面窗口尺寸，未登录切换为紧凑登录页窗口尺寸
 	if a.loggedIn {
 		a.applyMainWindowLayout()
+	} else {
+		a.applyLoginWindowLayout()
 	}
 
 	// 3. 启动系统托盘（放到独立协程中，不阻塞窗口初始化）
@@ -113,24 +115,23 @@ func (a *App) startup(ctx context.Context) {
 }
 
 // applyLoginWindowLayout 切换为登录页窗口布局。
-// 登录页宽度固定为 loginWindowWidth，避免首次打开窗口过宽、登录表单两侧留白过大。
+// 登录页与主界面共用网页端同款顶栏与壳层尺寸，默认 900×720 并限制最小尺寸。
 func (a *App) applyLoginWindowLayout() {
 	if a.ctx == nil {
 		return
 	}
-	runtime.WindowSetMaxSize(a.ctx, 0, 0)                                   // 先解除旧的最大尺寸限制
-	runtime.WindowSetMinSize(a.ctx, loginWindowWidth, loginWindowMinHeight) // 设置登录页最小高度
-	runtime.WindowSetMaxSize(a.ctx, loginWindowWidth, 0)                    // 锁定宽度为登录页固定宽度
-	runtime.WindowSetSize(a.ctx, loginWindowWidth, loginWindowHeight)       // 应用登录页默认尺寸
+	runtime.WindowSetMaxSize(a.ctx, 0, 0)                                     // 解除可能存在的最大尺寸限制
+	runtime.WindowSetMinSize(a.ctx, mainWindowMinWidth, loginWindowMinHeight) // 设置登录页最小尺寸
+	runtime.WindowSetSize(a.ctx, loginWindowWidth, loginWindowHeight)         // 应用登录页默认尺寸
 }
 
 // applyMainWindowLayout 切换为主界面窗口布局。
-// 登录成功后恢复标准窗口宽度与最小尺寸限制，保证主界面双栏布局完整显示。
+// 登录成功后恢复主界面标准窗口宽度与最小尺寸限制，保证主界面双栏布局完整显示。
 func (a *App) applyMainWindowLayout() {
 	if a.ctx == nil {
 		return
 	}
-	runtime.WindowSetMaxSize(a.ctx, 0, 0)                                    // 解除登录页宽度锁定
+	runtime.WindowSetMaxSize(a.ctx, 0, 0)                                    // 解除登录页可能存在的宽度锁定
 	runtime.WindowSetMinSize(a.ctx, mainWindowMinWidth, mainWindowMinHeight) // 恢复主界面最小尺寸
 	runtime.WindowSetSize(a.ctx, mainWindowWidth, mainWindowHeight)          // 恢复主界面默认尺寸
 }
@@ -295,7 +296,7 @@ func (a *App) Login(account string, password string) ActionResult {
 // SendLoginCode 发送登录邮箱验证码。
 //
 // 参数说明：
-// - email：接收验证码的注册邮箱。
+// - email：接收验证码的登录邮箱（未注册邮箱由服务端自动创建账号）。
 //
 // 返回：
 // - 成功时返回发送提示，失败时返回具体错误原因。
@@ -325,7 +326,7 @@ func (a *App) SendLoginCode(email string) ActionResult {
 // LoginByCode 使用邮箱验证码登录并保存登录状态。
 //
 // 参数说明：
-// - email：注册邮箱；
+// - email：登录邮箱（未注册邮箱由服务端自动创建账号）；
 // - code：邮箱收到的验证码。
 //
 // 返回：
@@ -382,7 +383,7 @@ func (a *App) finishLogin(input_account string, data LoginData) ActionResult {
 		a.appendLog("WARN", "保存登录状态失败: "+err.Error())
 	}
 
-	// 3. 更新内存登录状态并清空旧凭证（新登录需要重新领取凭证）
+	// 3. 更新内存登录状态并清空旧凭证（登录只建立登录态，凭证在手动启动隧道时再领取）
 	a.mu.Lock()
 	a.session = session
 	a.loggedIn = true
@@ -421,164 +422,10 @@ func (a *App) Logout() ActionResult {
 	a.credential = nil
 	a.mu.Unlock()
 
-	// 3-1. 退出后切回登录页固定宽度布局
+	// 3-1. 退出后切回登录页窗口布局
 	a.applyLoginWindowLayout()
 
 	return ActionResult{Success: true, Message: "已退出登录"}
-}
-
-// IssueCredential 领取或续期凭证。
-//
-// 说明：
-// - 凭证有效期自领取或续期时刻起 6 小时，可跨自然日；
-// - 再次调用会轮换令牌，旧令牌立即失效；
-// - 明文令牌只保存在内存中，不返回给前端也不落盘。
-func (a *App) IssueCredential() ActionResult {
-	// 1. 读取登录令牌（在锁内取快照）
-	a.mu.Lock()
-	accessToken := a.session.AccessToken
-	loggedIn := a.loggedIn
-	a.mu.Unlock()
-	if !loggedIn || strings.TrimSpace(accessToken) == "" {
-		return ActionResult{Success: false, Message: "请先登录"}
-	}
-
-	// 2. 调用服务端领取凭证
-	credential, err := apiIssueCredential(accessToken)
-	if err != nil {
-		return ActionResult{Success: false, Message: err.Error()}
-	}
-
-	// 3. 保存凭证到内存（保存副本，避免外部修改）
-	a.mu.Lock()
-	copyCredential := credential
-	a.credential = &copyCredential
-	a.mu.Unlock()
-
-	// 4. 记录日志并返回给前端（不包含明文 Token）
-	a.appendLog("INFO", fmt.Sprintf("已领取凭证，有效期至 %s", formatMillis(credential.ExpireTime)))
-	return ActionResult{
-		Success: true,
-		Message: "领取凭证成功",
-		Data: map[string]interface{}{
-			"credentialId":   credential.CredentialID,
-			"credentialDate": credential.CredentialDate,
-			"expireTime":     credential.ExpireTime,
-			"maxTunnelNums":  credential.MaxTunnelNums,
-			"username":       credential.Username,
-		},
-	}
-}
-
-// RenewCredential 续期当前凭证；隧道运行中时使用新令牌自动重启 frpc。
-//
-// 说明：
-// - 先调用服务端领取/续期接口，成功后再更新内存凭证；
-// - 隧道运行中时先停止旧 frpc，再用新令牌重新启动，尽量缩短中断时间；
-// - 明文令牌只保存在内存中，不返回给前端也不落盘。
-func (a *App) RenewCredential() ActionResult {
-	// 1. 读取登录令牌与隧道运行状态
-	a.mu.Lock()
-	accessToken := a.session.AccessToken
-	loggedIn := a.loggedIn
-	wasRunning := a.running
-	lastTunnels := append([]TunnelInput(nil), a.lastTunnels...)
-	a.mu.Unlock()
-	if !loggedIn || strings.TrimSpace(accessToken) == "" {
-		return ActionResult{Success: false, Message: "请先登录"}
-	}
-
-	// 2. 调用服务端领取/续期凭证
-	credential, err := apiIssueCredential(accessToken)
-	if err != nil {
-		return ActionResult{Success: false, Message: err.Error()}
-	}
-
-	// 3. 更新内存凭证
-	a.mu.Lock()
-	copyCredential := credential
-	a.credential = &copyCredential
-	a.mu.Unlock()
-	a.appendLog("INFO", fmt.Sprintf("凭证已续期，有效期至 %s", formatMillis(credential.ExpireTime)))
-
-	// 4. 隧道运行中时用新令牌重新启动 frpc
-	if wasRunning && len(lastTunnels) > 0 {
-		a.stopTunnelInternal("凭证续期")
-		restartResult := a.StartTunnel(lastTunnels)
-		if !restartResult.Success {
-			return ActionResult{Success: false, Message: "凭证已续期，但隧道重新连接失败：" + restartResult.Message}
-		}
-		return ActionResult{
-			Success: true,
-			Message: "续期成功",
-			Data: map[string]interface{}{
-				"credentialId":   credential.CredentialID,
-				"credentialDate": credential.CredentialDate,
-				"expireTime":     credential.ExpireTime,
-				"maxTunnelNums":  credential.MaxTunnelNums,
-				"restarted":      true,
-				"publicUrls":     restartResult.Data["publicUrls"],
-			},
-		}
-	}
-
-	// 5. 未运行隧道时只更新凭证
-	return ActionResult{
-		Success: true,
-		Message: "续期成功",
-		Data: map[string]interface{}{
-			"credentialId":   credential.CredentialID,
-			"credentialDate": credential.CredentialDate,
-			"expireTime":     credential.ExpireTime,
-			"maxTunnelNums":  credential.MaxTunnelNums,
-			"restarted":      false,
-		},
-	}
-}
-
-// GetCurrentCredential 获取当前账号凭证状态（不会轮换令牌）。
-//
-// 说明：用于客户端恢复界面时展示凭证是否仍有效、已绑定哪些子域名。
-func (a *App) GetCurrentCredential() ActionResult {
-	// 1. 读取登录令牌
-	a.mu.Lock()
-	accessToken := a.session.AccessToken
-	loggedIn := a.loggedIn
-	a.mu.Unlock()
-	if !loggedIn || strings.TrimSpace(accessToken) == "" {
-		return ActionResult{Success: false, Message: "请先登录"}
-	}
-
-	// 2. 调用服务端查询当前凭证状态
-	data, err := apiGetCurrentCredential(accessToken)
-	if err != nil {
-		return ActionResult{Success: false, Message: err.Error()}
-	}
-
-	// 3. 把隧道绑定列表转换为前端易读的 map 数组
-	tunnelList := make([]map[string]interface{}, 0, len(data.TunnelList))
-	for _, item := range data.TunnelList {
-		tunnelList = append(tunnelList, map[string]interface{}{
-			"id":          item.ID,
-			"proxyName":   item.ProxyName,
-			"subdomain":   item.Subdomain,
-			"onlineState": item.OnlineState,
-		})
-	}
-
-	// 4. 返回凭证状态和绑定列表
-	return ActionResult{
-		Success: true,
-		Message: "获取凭证成功",
-		Data: map[string]interface{}{
-			"credentialId":   data.CredentialID,
-			"credentialDate": data.CredentialDate,
-			"expireTime":     data.ExpireTime,
-			"maxTunnelNums":  data.MaxTunnelNums,
-			"active":         data.Active,
-			"tunnelList":     tunnelList,
-		},
-	}
 }
 
 // CheckSubdomain 检查子域名格式与当前占用情况。
@@ -664,7 +511,7 @@ func (a *App) CheckClientUpdate() ActionResult {
 	}
 	detailURL := strings.TrimSpace(data.DetailURL)
 	if detailURL == "" {
-		detailURL = "https://upmore.cn/workbench/tools/frp_tunnel"
+		detailURL = "https://upmore.cn/tools/frp_tunnel"
 	}
 
 	// 4. 返回检查结果

@@ -1,13 +1,14 @@
 // 文件说明：tunnel.go 负责 frpc 隧道的启动、停止、状态查询、日志读取和配置生成。
 //
 // 核心流程（StartTunnel）：
-// 1. 校验前端提交的隧道配置（1~2 条，端口合法，子域名非空且不重复）；
-// 2. 确保当前有可用的凭证，没有或已过期时自动重新领取；
-// 3. 调用服务端保存子域名绑定，拿到服务端分配的 proxyName（tunnel-1/tunnel-2）；
-// 4. 生成临时 frpc.toml 配置文件（权限 0600）并定位本地 frpc 可执行文件；
-// 5. 启动 frpc 子进程，异步读取标准输出/错误输出写入日志面板；
-// 6. 设置凭证到期自动停止定时器，到期后自动停止隧道并通知前端；
-// 7. 保存运行状态并向前端推送 tunnel-state 事件。
+//  1. 校验前端提交的隧道配置（1~2 条，端口合法，子域名非空且不重复）；
+//  2. 用户每次手动启动隧道都会重新领取一张 6 小时有效的新凭证（旧令牌轮换失效）；
+//     自动重连沿用本次启动已领取的凭证，不刷新有效期，凭证过期后停止重连并提示手动重新启动；
+//  3. 调用服务端保存子域名绑定，拿到服务端分配的 proxyName（tunnel-1/tunnel-2）；
+//  4. 生成临时 frpc.toml 配置文件（权限 0600）并定位本地 frpc 可执行文件；
+//  5. 启动 frpc 子进程，异步读取标准输出/错误输出写入日志面板；
+//  6. 设置凭证到期自动停止定时器，到期后自动停止隧道并通知前端手动重新启动；
+//  7. 保存运行状态并向前端推送 tunnel-state 事件。
 //
 // 并发说明：
 // - 所有对 a.running、a.cmd、a.configPath、a.logs 等共享字段的访问都必须持有 a.mu；
@@ -75,7 +76,10 @@ func frpServerPort() int {
 	return port
 }
 
-// StartTunnel 启动 FRP 隧道（由前端“启动隧道”按钮调用）。
+// StartTunnel 启动 FRP 隧道（由前端“启动隧道”按钮与托盘菜单调用）。
+//
+// 说明：每次手动启动都会重新领取 6 小时有效的新凭证并重新计时，
+// 停止后再次手动启动同样会刷新有效期；凭证到期后隧道自动停止，必须手动重新启动。
 //
 // 参数说明：
 // - tunnels：前端提交的 1~2 条隧道配置，包含本地端口和子域名。
@@ -106,32 +110,35 @@ func (a *App) startTunnelInternal(tunnels []TunnelInput, reconnect bool) ActionR
 	}
 	loggedIn := a.loggedIn
 	accessToken := a.session.AccessToken
-	credential := a.credential
+	var credential *CredentialData
+	if a.credential != nil {
+		copyCredential := *a.credential
+		credential = &copyCredential
+	}
 	a.mu.Unlock()
 	if !loggedIn || strings.TrimSpace(accessToken) == "" {
 		return ActionResult{Success: false, Message: "请先登录"}
 	}
 
-	// 3. 确保有可用的凭证
-	// 以下情况需要重新领取：
-	// - 内存中还没有凭证（例如刚恢复登录状态但尚未调用 issue）；
-	// - 凭证过期时间已经到达或超过（滚动有效期可跨自然日，仅按过期时间判断）。
-	// 自动重连场景下凭证过期不静默续期，交由重连流程停止隧道并提示重新领取。
+	// 3. 校验或获取本次启动所需的 6 小时凭证
+	// 手动启动：每次都调用服务端领取新凭证，有效期从本次启动时刻重新计时 6 小时；
+	// 自动重连：沿用本次启动已领取的凭证，不刷新有效期，凭证过期后停止重连并提示手动重新启动。
 	now := time.Now().UnixMilli()
-	if credential == nil || credential.ExpireTime <= now {
-		if reconnect {
-			return ActionResult{Success: false, Message: "凭证已过期，请重新领取"}
+	if reconnect {
+		if credential == nil || credential.ExpireTime <= now {
+			return ActionResult{Success: false, Message: "隧道有效期已到，请手动重新启动隧道"}
 		}
+	} else {
 		fresh, err := apiIssueCredential(accessToken)
 		if err != nil {
 			return ActionResult{Success: false, Message: err.Error()}
 		}
-		a.mu.Lock()
 		copyCredential := fresh
+		a.mu.Lock()
 		a.credential = &copyCredential
 		a.mu.Unlock()
 		credential = &copyCredential
-		a.appendLog("INFO", "已领取凭证")
+		a.appendLog("INFO", fmt.Sprintf("已获取隧道凭证，有效期至 %s", formatMillis(fresh.ExpireTime)))
 	}
 
 	// 4. 整理子域名列表并调用服务端保存绑定
@@ -150,7 +157,10 @@ func (a *App) startTunnelInternal(tunnels []TunnelInput, reconnect bool) ActionR
 
 	// 5. 以保存接口返回的过期时间为准更新内存凭证
 	a.mu.Lock()
-	if credential != nil && saveData.ExpireTime > 0 {
+	if saveData.ExpireTime > 0 {
+		if a.credential != nil && a.credential.CredentialID == credential.CredentialID {
+			a.credential.ExpireTime = saveData.ExpireTime
+		}
 		credential.ExpireTime = saveData.ExpireTime
 	}
 	a.mu.Unlock()
@@ -224,10 +234,10 @@ func (a *App) startTunnelInternal(tunnels []TunnelInput, reconnect bool) ActionR
 	remaining := time.Until(time.UnixMilli(expireTime))
 	if remaining > 0 {
 		a.expireTimer = time.AfterFunc(remaining, func() {
-			// 到达凭证过期时间后自动停止隧道并提醒用户
-			a.appendLog("WARN", "凭证已到期，隧道自动停止")
-			a.stopTunnelInternal("凭证到期")
-			a.emit("tunnel-expired", "凭证已过期，请重新领取")
+			// 到达有效期后自动停止隧道并提醒用户手动重新启动（不自动续期）
+			a.appendLog("WARN", "隧道有效期已到（6 小时），隧道自动停止")
+			a.stopTunnelInternal("有效期到期")
+			a.emit("tunnel-expired", "隧道有效期已到（6 小时），请手动重新启动隧道")
 		})
 	}
 	a.mu.Unlock()
@@ -326,7 +336,7 @@ func (a *App) waitFrpcReady(events <-chan string, tunnelNums int) string {
 
 // StopTunnel 停止当前运行的隧道（由前端“停止隧道”按钮调用）。
 //
-// 说明：有效期内停止后可重新启动，不扣新额度；底层调用 stopTunnelInternal 完成清理。
+// 说明：停止后再次手动启动会重新领取 6 小时有效的新凭证并重新计时；底层调用 stopTunnelInternal 完成清理。
 func (a *App) StopTunnel() ActionResult {
 	a.stopTunnelInternal("手动停止")
 	return ActionResult{Success: true, Message: "隧道已停止"}
@@ -472,11 +482,11 @@ func (a *App) attemptReconnect() {
 		a.stopTunnelInternal("重连失败")
 		return
 	}
-	// 2. 凭证过期或失效时停止重连并提示重新领取
+	// 2. 有效期已到或凭证失效时停止重连并提示手动重新启动
 	if credential == nil || credential.ExpireTime <= time.Now().UnixMilli() {
-		a.appendLog("WARN", "凭证已过期，停止自动重连")
-		a.stopTunnelInternal("凭证到期")
-		a.emit("tunnel-expired", "凭证已过期，请重新领取")
+		a.appendLog("WARN", "隧道有效期已到，停止自动重连")
+		a.stopTunnelInternal("有效期到期")
+		a.emit("tunnel-expired", "隧道有效期已到（6 小时），请手动重新启动隧道")
 		return
 	}
 	// 3. 尝试重新启动 frpc
@@ -494,9 +504,9 @@ func (a *App) attemptReconnect() {
 		return
 	}
 	if credential == nil || credential.ExpireTime <= time.Now().UnixMilli() {
-		a.appendLog("WARN", "凭证已过期，停止自动重连")
-		a.stopTunnelInternal("凭证到期")
-		a.emit("tunnel-expired", "凭证已过期，请重新领取")
+		a.appendLog("WARN", "隧道有效期已到，停止自动重连")
+		a.stopTunnelInternal("有效期到期")
+		a.emit("tunnel-expired", "隧道有效期已到（6 小时），请手动重新启动隧道")
 		return
 	}
 	if attempt >= frpcReconnectMaxAttempts {

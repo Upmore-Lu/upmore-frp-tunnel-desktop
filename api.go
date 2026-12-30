@@ -156,10 +156,10 @@ func apiLogin(account string, password string) (LoginData, error) {
 //
 // 说明：
 // - to=1 表示验证码用途为登录；account_type=1 表示邮箱验证码；
-// - 服务端仅支持已注册邮箱，未注册邮箱会直接返回业务错误提示。
+// - 未注册邮箱由服务端按统一登录逻辑自动创建账号，具体以服务端返回为准。
 //
 // 参数说明：
-// - email：接收验证码的注册邮箱。
+// - email：接收验证码的登录邮箱。
 //
 // 返回：
 // - 成功时返回服务端提示语，失败时返回服务端错误信息。
@@ -184,7 +184,7 @@ func apiSendLoginCode(email string) (string, error) {
 // apiLoginByCode 调用 Upmore 统一登录接口 /UnifiedUser/doLogin 完成邮箱验证码登录。
 //
 // 参数说明：
-// - email：注册邮箱；
+// - email：登录邮箱（未注册邮箱由服务端自动创建账号）；
 // - code：邮箱收到的 6 位验证码。
 //
 // 返回：
@@ -214,9 +214,9 @@ func apiLoginByCode(email string, code string) (LoginData, error) {
 	return data, nil
 }
 
-// apiIssueCredential 调用 /Tool/FrpTunnel/issue 领取或续期凭证。
+// apiIssueCredential 调用 /Tool/FrpTunnel/issue 领取凭证。
 //
-// 说明：凭证有效期自领取或续期时刻起 6 小时；再次调用会轮换令牌，旧令牌立即失效。
+// 说明：每次手动启动隧道时调用，凭证有效期自本次领取时刻起 6 小时；再次调用会轮换令牌，旧令牌立即失效。
 func apiIssueCredential(accessToken string) (CredentialData, error) {
 	// 1. 调用领证接口
 	envelope, err := formPost("/Tool/FrpTunnel/issue", url.Values{}, accessToken)
@@ -231,21 +231,6 @@ func apiIssueCredential(accessToken string) (CredentialData, error) {
 	}
 	if strings.TrimSpace(data.CredentialID) == "" || strings.TrimSpace(data.Token) == "" {
 		return CredentialData{}, errors.New("领取凭证返回数据不完整")
-	}
-	return data, nil
-}
-
-// apiGetCurrentCredential 调用 /Tool/FrpTunnel/getCurrent 获取当前账号凭证状态。
-//
-// 说明：该接口不会轮换令牌，只用于恢复界面展示和判断凭证是否仍有效。
-func apiGetCurrentCredential(accessToken string) (CurrentCredentialData, error) {
-	envelope, err := formPost("/Tool/FrpTunnel/getCurrent", url.Values{}, accessToken)
-	if err != nil {
-		return CurrentCredentialData{}, err
-	}
-	var data CurrentCredentialData
-	if err := decodeResultData(envelope, &data); err != nil {
-		return CurrentCredentialData{}, err
 	}
 	return data, nil
 }

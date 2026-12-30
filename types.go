@@ -65,13 +65,13 @@ type SessionData struct {
 	LoginType   int64  `json:"loginType"`   // 登录身份类型（由服务端定义）
 }
 
-// CredentialData 服务端签发的凭证数据。
+// CredentialData 服务端签发的凭证数据（每次手动启动隧道时领取，有效期 6 小时）。
 // 注意：Token 只在客户端内存中使用，不写入日志和磁盘。
 type CredentialData struct {
 	CredentialID   string `json:"credentialId"`   // 凭证 ID，作为 frpc 配置的 user 字段
 	Token          string `json:"token"`          // 明文令牌，用作 frpc 配置的 metadatas.token
-	CredentialDate string `json:"credentialDate"` // 最近领取或续期日期（yyyy-MM-dd，按服务端本地时区）
-	ExpireTime     int64  `json:"expireTime"`     // 凭证过期时间（领取或续期后 6 小时的毫秒时间戳）
+	CredentialDate string `json:"credentialDate"` // 最近领取日期（yyyy-MM-dd，按服务端本地时区）
+	ExpireTime     int64  `json:"expireTime"`     // 凭证过期时间（领取后 6 小时的毫秒时间戳）
 	MaxTunnelNums  int    `json:"maxTunnelNums"`  // 最多同时隧道数（默认 2）
 	Username       string `json:"username"`       // 领取凭证的账号名
 }
@@ -98,19 +98,9 @@ type LoginData struct {
 // SaveTunnelData 调用 /Tool/FrpTunnel/saveTunnels 保存隧道配置成功后返回的数据。
 type SaveTunnelData struct {
 	CredentialID   string          `json:"credentialId"`   // 所属凭证 ID
-	CredentialDate string          `json:"credentialDate"` // 最近领取或续期日期
+	CredentialDate string          `json:"credentialDate"` // 最近领取日期
 	ExpireTime     int64           `json:"expireTime"`     // 凭证过期时间（毫秒时间戳）
 	TunnelList     []TunnelBinding `json:"tunnelList"`     // 保存后的隧道绑定列表（按提交顺序返回）
-}
-
-// CurrentCredentialData 调用 /Tool/FrpTunnel/getCurrent 获取当前凭证状态接口返回的数据。
-type CurrentCredentialData struct {
-	CredentialID   string          `json:"credentialId"`   // 凭证 ID；未领取时为空
-	CredentialDate string          `json:"credentialDate"` // 最近领取或续期日期
-	ExpireTime     int64           `json:"expireTime"`     // 凭证过期时间（毫秒时间戳）
-	MaxTunnelNums  int             `json:"maxTunnelNums"`  // 最多同时隧道数
-	Active         bool            `json:"active"`         // 凭证当前是否有效（状态正常且未过期）
-	TunnelList     []TunnelBinding `json:"tunnelList"`     // 当前绑定的子域名列表
 }
 
 // SubdomainCheckData 调用 /Tool/FrpTunnel/checkSubdomain 检查子域名返回的数据。

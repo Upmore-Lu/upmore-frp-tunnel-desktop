@@ -1,6 +1,37 @@
 {
   "version_explain_list": [
     {
+      "version": "1.0.6",
+      "update_time_string": "2026-12-30 13:17:25",
+      "explain_list": [
+        {
+          "type": "add",
+          "explain": "新增网页端同款顶栏与左侧导航",
+          "specify": "frontend/dist/index.html: 顶部栏改为品牌Logo与主题切换与账号胶囊,移除Logo下拉菜单与搜索; 左侧悬浮导航仅保留隧道与我的,底部设置与收起展开; 设置改为右侧抽屉含主题亮暗跟随系统与动画效果开关及检查更新; 我的页面采用网页端个人中心封面与卡片并新增前往UPMORE官网入口与修改用户信息提示"
+        },
+        {
+          "type": "update",
+          "explain": "更新登录页与网页端登录样式一致",
+          "specify": "frontend/dist/index.html(app.go/main.go): 双栏登录卡片铺满可用区域并移除圆角与外围留白,登录按钮文案改为登录且登录不再领取凭证,移除注册链接与仅支持已注册邮箱提示,登录窗口尺寸调整为900x720"
+        },
+        {
+          "type": "update",
+          "explain": "更新隧道凭证为每次启动领取6小时有效期",
+          "specify": "app.go(api.go/types.go/tunnel.go/frontend/dist/index.html): 移除自动续期与手动续期入口及方法,每次手动启动隧道调用issue获取新的6小时有效期,手动停止后再次启动重新计时,到期自动停止并提示手动重新启动,运行中仅显示右侧倒计时按钮点击停止隧道"
+        },
+        {
+          "type": "update",
+          "explain": "更新版本日志弹框为网页端同款样式",
+          "specify": "frontend/dist/index.html: 版本日志改为时间线卡片点击单条展开并自动滚动,管理员账号显示简略与详细切换,底部分页显示总条数/页码/每页15至120条与跳页,设置抽屉底部Cv版本入口打开版本日志"
+        },
+        {
+          "type": "fix",
+          "explain": "修复更新弹框前往网页下载链接",
+          "specify": "app.go(frontend/dist/index.html): detailURL与updateDetailUrl由/workbench/tools/frp_tunnel改为/tools/frp_tunnel"
+        }
+      ]
+    },
+    {
       "version": "1.0.5",
       "update_time_string": "2026-12-22 15:14:18",
       "explain_list": [

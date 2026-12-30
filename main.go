@@ -53,11 +53,10 @@ func main() {
 	// - Bind：把 App 结构体的导出方法绑定给前端 JavaScript 调用。
 	err := wails.Run(&options.App{
 		Title:             "Upmore FRP Tunnel",                           // 窗口标题
-		Width:             480,                                           // 默认窗口宽度（登录页固定宽度 480，登录成功后切换为主界面 900）
-		Height:            680,                                           // 默认窗口高度
-		MinWidth:          480,                                           // 最小窗口宽度（登录页固定宽度）
-		MaxWidth:          480,                                           // 最大窗口宽度（登录页固定宽度，登录成功后解除）
-		MinHeight:         560,                                           // 最小窗口高度
+		Width:             900,                                           // 默认窗口宽度（登录页与主界面共用网页端同款壳层）
+		Height:            720,                                           // 默认窗口高度
+		MinWidth:          840,                                           // 最小窗口宽度
+		MinHeight:         640,                                           // 最小窗口高度
 		BackgroundColour:  &options.RGBA{R: 244, G: 246, B: 248, A: 255}, // 窗口背景色（默认亮色 #F4F6F8）
 		HideWindowOnClose: true,                                          // 关闭窗口时隐藏到托盘
 		AssetServer: &assetserver.Options{
